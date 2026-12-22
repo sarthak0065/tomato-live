@@ -14,6 +14,8 @@ These results establish foundation behavior only; mandatory feature and live-lin
 
 Post-review verification: Antigravity reported PASS with 15/15 unit tests and successful type checking/linting. Codex reran all 25 tests (15 unit, 10 real PostgreSQL/PostGIS), type checking, lint, build, audit and compiled HTTP/migration smoke successfully. This preserves the distinction between local DB verification and pending deployed checks.
 
+Remote foundation CI [run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed on commit `41d8cdf`, including PostGIS service startup and the full suite. The app's live deployment remains pending.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |
