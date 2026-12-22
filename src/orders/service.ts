@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { ApiError } from '../app/errors.js';
 import { createOrderSchema, idSchema, keySchema, parseInput, principalSchema, statusSchema, type Principal } from './contracts.js';
 import { assertLegalTransition, type OrderStatus, type PaymentState } from './state.js';
+import { appendTrackingEvent } from './tracking-events.js';
 
 export type { Principal } from './contracts.js';
 
@@ -59,14 +60,6 @@ async function activeRider(client: PoolClient, orderId: string, lock = false): P
     [orderId],
   );
   return result.rows[0]?.rider_id ?? null;
-}
-
-async function appendStatusEvent(client: PoolClient, row: OrderRow, riderId: string | null = null, location: { lat: number; lng: number } | null = null) {
-  const payload = { order_id: row.id, status: row.status, rider_id: riderId, location, eta_seconds: null };
-  await client.query(
-    "INSERT INTO tracking_events(order_id,sequence,event_type,payload) VALUES ($1,$2,'status',$3)",
-    [row.id, row.tracking_sequence, payload],
-  );
 }
 
 export class OrderService {
@@ -133,7 +126,7 @@ export class OrderService {
         'INSERT INTO order_idempotency(actor_id,idempotency_key,request_digest,order_id,response_status,response_body) VALUES ($1,$2,$3,$4,201,$5)',
         [principal.id, key, digest, row.id, body],
       );
-      await appendStatusEvent(client, row);
+      await appendTrackingEvent(client, row, 'status');
       return { statusCode: 201, body };
     });
   }
@@ -191,7 +184,7 @@ export class OrderService {
             'SELECT ST_Y(position::geometry) AS lat,ST_X(position::geometry) AS lng FROM rider_positions WHERE rider_id=$1',
             [riderId],
           )).rows[0] ?? null : null;
-          await appendStatusEvent(client, row, riderId, location);
+          await appendTrackingEvent(client, row, 'status', riderId, location);
           return response(row);
         });
       } catch (error) {

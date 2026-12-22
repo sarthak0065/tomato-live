@@ -15,11 +15,13 @@ async function main() {
   const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
     app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
   });
+  const authenticate = createAuthenticationResolver(pool, jwt);
   const app = buildApp({
     readiness: () => isDatabaseReady(pool), logLevel: config.logLevel,
-    orders: { service: new OrderService(pool), authenticate: createAuthenticationResolver(pool, jwt) },
+    orders: { service: new OrderService(pool), authenticate },
     evalActors: { service: new EvalActorService(pool, jwt), enabled: config.enableEvalActors },
     payments: { pool, secret: paymentSecret },
+    riderLocations: { pool, authenticate },
   });
   let shuttingDown = false;
   const shutdown = async () => {

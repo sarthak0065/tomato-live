@@ -51,6 +51,19 @@ M1/HOOK1 adds 18 tests (9 unit, 9 integration). Combined suite 83/83 passed (41 
 
 Task 3 adds 27 tests (4 unit, 23 real PostgreSQL/PostGIS integration). Initial 21 integration tests failed with the absent route before implementation and went green; enhanced contention tests observed both connections blocked by the real order lock before release. Antigravity independently reported PASS (zero findings), 45/45 unit tests, type checking, lint and build passing; it inspected the database tests but could not execute them without `TEST_DATABASE_URL`. Codex independently reran the full 110/110 suite (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build after receiving the verdict. All passed. Deployed evaluator verification remains pending; publication CI results are tracked in GitHub Actions.
 
+## Task 4 rider location verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| API3, M1, M3, D2 | Authenticated HTTP route and OpenAPI security, inclusive WGS84 bounds, strict numeric input, malformed/missing body, invalid sequence and timestamps, unauthorized roles, cross-rider and unknown/missing rider rejection. | Passed locally |
+| M3, D2 | PostGIS longitude/latitude and SRID 4326, first insert and repeated upsert, current-row persistence and fresh database timestamp; stale/equal metadata leaves position and last-seen unchanged, microsecond and offset ordering, independent metadata and receipt-order updates. | Passed locally |
+| M3, D2, M5 | Two real requests blocked on a held rider lock, then serialized and retained greatest sequence; active-order tracking events share the order transaction and monotonic cursor. Constraint-induced event failure rolls back position, cursor and all location events. Released assignments receive no events. | Passed locally |
+| M3, D2 | Advisory nearest lookup uses caller radius, real geographic distance, stable rider ID, exclusion at 60 seconds, stale rider reactivation, active assignment capacity and absent position exclusion. | Passed locally |
+| HOOK1, M1, M2, M6 | Existing evaluator actor and payment tests preserved, and evaluator-issued rider JWT updates the seeded position with capacity intact. | Passed locally |
+| M3, O2, D2 | 100 authenticated riders, 24 batches at five-second cadence for 120.0 s: 2,400/2,400 accepted, all 100 fresh at sequence 23; p95 72.7 ms, max 128.4 ms in local in-process HTTP tests. Actual `EXPLAIN ANALYZE` used `rider_positions_geography_idx`, returned 100 candidates, 8.599 ms execution and 0.700 ms planning; assignment counting scanned the small fixture table. | Passed locally |
+
+Task 4 adds 33 real PostgreSQL/PostGIS integration tests. Initial 31 cases failed before the route existed; nearest lookup separately failed before implementation. Antigravity independently reviewed code and reported PASS (zero findings); its 45/45 unit tests, type checking, lint and build passed. It could not execute integration tests without `TEST_DATABASE_URL`. Codex reran 143/143 tests (45 unit, 98 real PostgreSQL/PostGIS integration), type checking, lint, build and diff check after review; all passed. Post-review local workload accepted 2,400/2,400 pings in 120.0 s; p95 87.2 ms, max 134.4 ms, all 100 final rows fresh at sequence 23. `EXPLAIN ANALYZE` again used `rider_positions_geography_idx`, with 100 candidates, 11.663 ms execution and 1.880 ms planning. Assignment counting scanned the small fixture table. These measurements describe local in-process testing; deployed evaluator verification remains pending.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |

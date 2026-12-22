@@ -73,18 +73,27 @@ For a trusted operator to obtain a test admin token, provision an admin actor us
 
 Provisional response contract (the brief does not specify response codes or body): 200 `{"status":"ok"}` for a first valid payment, 400 for malformed/forged/stale requests or incorrect amounts, 404 for an unknown order, 409 for valid replay, an already-paid order or an ineligible order, and 500 for an unexpected transaction failure. Amounts accept plain nonnegative decimal numbers or strings within the existing order money range and scale. The raw numeric token is preserved before any floating-point conversion can round it. Only an unpaid `PLACED` order can be paid; payment records the event and paid marker atomically and leaves acceptance to the restaurant. Cancellation preserves existing paid facts; refunds are outside the documented contract.
 
+## Task 4 rider locations
+
+`POST /api/riders/:id/location` uses the authenticated rider's Bearer token and accepts `{"lat":28.6139,"lng":77.209}`. The brief specifies the endpoint and 60-second offline rule; the payload and responses below are provisional (D2). Coordinates must be finite JSON numbers, latitude −90–90 and longitude −180–180 inclusive. Optional `sequence` is a nonnegative safe integer and `timestamp` is a timezone-qualified ISO timestamp with at most six fractional digits. Either or both can be omitted.
+
+A valid ping returns 200 `{"status":"ok"}`; stale/equal supplied ordering metadata returns 200 `{"status":"ignored"}` without updating position, last-seen or tracking events. Each supplied metadata field must advance its own prior accepted value. Metadata-free pings follow rider-lock serialized receipt order and preserve prior ordering baselines. Client time does not set freshness. Missing or invalid authentication returns 401, disallowed roles 403, non-owned or missing rider records 404 and invalid payloads 400.
+
+The current point is `geography(Point,4326)` in longitude/latitude order. The database clock timestamps accepted pings under the rider lock. The internal nearest-rider query uses `ST_DWithin`, exact distance in meters, a 60-second strict freshness cutoff, assignment-derived free capacity and stable rider-ID ordering. Candidate selection remains advisory until Task 5 rechecks under locks. Each accepted ping updates active orders' tracking sequences and appends location events in the same transaction. Actual dispatch and SSE/ETA delivery remain future tasks.
+
 ## Verification
 
 - `npm run test:unit` runs the Fastify, configuration and order state-machine tests.
 - Create a dedicated integration-test database whose name ends in `_test` (for example, `docker compose exec db createdb -U tomato tomato_live_test`). Set `TEST_DATABASE_URL` in the process environment or an ignored `.env.test.local` file. The integration suite applies migrations; constraint tests roll back transactions and order concurrency tests clean up only their committed, randomly identified fixtures. A missing database fails the suite explicitly.
 - `npm run test:integration` runs real PostgreSQL/PostGIS tests.
 - `npm test` runs all tests, including the database tests.
+- The M3 integration workload runs 100 authenticated riders at five-second intervals for 120 seconds, records accepted pings and HTTP latency, and reports the nearest-rider query plan.
 - `npm run typecheck`, `npm run lint`, and `npm run build` verify strict compilation and linting.
 - GitHub Actions configures an isolated PostGIS service for the same checks.
 
 ## Feature status
 
-Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, and Task 3 signed payment webhook are implemented and independently reviewed. Rider location ping ingestion, dispatch worker, SSE tracking and AI support remain pending. Authenticated order and payment contract verification has passed locally; deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, and Task 4 rider location ingestion, persistence, nearest-rider eligibility and transactional location events are implemented and independently reviewed. Dispatch worker, SSE tracking and AI support remain pending. Deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
 
 Local verification on 22 Dec 2026 after Antigravity's independent PASS verdict: 25 tests passed (15 unit and 10 real PostgreSQL/PostGIS integration), type checking, linting, build, dependency audit, compiled migration and HTTP smoke test passed. [Foundation GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed with a real PostGIS service. Local app container execution remains unverified.
 
@@ -93,3 +102,5 @@ Task 2 independent review: PASS. Antigravity ran all 32 unit tests, type checkin
 M1/HOOK1 independent review: PASS (owner-supplied Antigravity verdict). Local verification rerun: 83/83 tests passed (41 unit and 42 real database integration), type checking, lint, build and audit passed. Compiled server smoke verified required secret, flag default off, real evaluator actor seeding, owner/cross-owner JWT access, operator admin token and OpenAPI security. [M1/HOOK1 GitHub Actions run 51063916452](https://github.com/sarthak0065/tomato-live/actions/runs/51063916452) passed with a real PostGIS service.
 
 Task 3 independent review: PASS (zero findings, owner-supplied verdict). Antigravity passed all 45 unit tests, type checking, lint and build, and inspected the integration tests without running them because `TEST_DATABASE_URL` was unavailable. Codex reran all 110 tests (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build successfully before publication.
+
+Task 4 independent review: PASS (zero findings, owner-supplied verdict). Antigravity independently verified code, all 45 unit tests, type checking, lint and build. It could not execute integration tests because `TEST_DATABASE_URL` was unavailable. Codex reran all 143 tests (45 unit, 98 real PostgreSQL/PostGIS integration), type checking, lint and build successfully before publication. The 100-rider local workload accepted all 2,400 pings in 120.0 seconds on both measured runs. Initial p95 latency was 72.7 ms, max 128.4 ms; post-review p95 was 87.2 ms, max 134.4 ms. Geography-index query execution was 8.599 ms initially and 11.663 ms on the post-review run. These local in-process HTTP measurements do not establish deployed performance; live verification remains pending.
