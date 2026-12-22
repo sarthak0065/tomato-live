@@ -27,14 +27,15 @@ Deferred Task 1 M1 authentication and authorization plus explicitly requested Ta
 - M1/HOOK1: JWT HS256 issuer/audience and expiry checks, configured secret, persisted actor lookup, existing resource/role enforcement, operator-only issuance for stored actor IDs, Bearer challenge and OpenAPI documentation. Actor hook uses the flag, strict bounds and roles, real rider/capacity/near-position persistence in one transaction, shared database rate limit and secret-free logs.
 - Red/green verification: JWT/config tests and evaluator/auth HTTP integration tests failed before implementation; 401 Bearer challenge regression failed before fix. Final 83/83 (41 unit, 42 real DB integration), type checking, lint, build and audit passed. Compiled smoke verified required secret, default disabled evaluator hook, enabled seeding, customer JWT access, cross-customer 404, operator-issued admin JWT and OpenAPI security. No prior migration or test removed.
 - After the owner supplied Antigravity's PASS verdict, Codex reran the full 83-test suite, type checking, lint, build and dependency audit. All passed; no blocking findings or regression fixes were reported.
+- Published M1/HOOK1 commit `0d03ece` and verified remote branch HEAD. [GitHub Actions run 51063916452](https://github.com/sarthak0065/tomato-live/actions/runs/51063916452) passed all steps, including real PostGIS service initialization and the full test suite.
 
 ## Open issues
 
 - Unspecified evaluator response codes and payloads, cancellation rules, radius, ETA and tool names are tracked in SPEC.md. The reviewed design supplies provisional choices where possible.
 - Hosting and actual live LLM configuration are pending.
 - Docker is unavailable locally, so the local app container build and Compose execution remain unverified. Local real database tests ran against an isolated PostgreSQL 15.20/PostGIS 3.3 WSL cluster; remote CI verified its PostGIS service and full test suite.
-- Deployed evaluator/authenticated order contract verification, payment webhook, rider location pings and dispatch worker, tracking and AI routes remain pending. D11 records provisional order contracts/cancellation rules. D12 records local JWT issuer/operator issuance assumptions; no public login was specified. M1/HOOK1 remote CI is pending publication.
+- Deployed evaluator/authenticated order contract verification, payment webhook, rider location pings and dispatch worker, tracking and AI routes remain pending. D11 records provisional order contracts/cancellation rules. D12 records local JWT issuer/operator issuance assumptions; no public login was specified.
 
 ## Next action
 
-Publish the reviewed M1/HOOK1 changes and integrate into `main` after CI passes. Next implementation task is Task 3 — signed payment webhook and atomic payment protection.
+M1/HOOK1 is reviewed, published and verified by CI. Next implementation task after integration into `main` is Task 3 — signed payment webhook and atomic payment protection.
