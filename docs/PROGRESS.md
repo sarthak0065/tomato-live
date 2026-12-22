@@ -22,14 +22,15 @@ Task 2 — order state machine and idempotency, implemented and locally verified
 - Implemented Task 2 (M2, API1, API2, API5): legal state/role policy, DB-backed actor-scoped creation idempotency, immutable duplicate response, atomic order/status events and first READY job, cancellation cleanup and assignment release. Added order routes with a trusted authentication resolver interface and fail-closed default. Payment and identities used only in test fixtures.
 - Red/green verification: state policy (17 tests), creation/idempotency/read (9), transition/concurrency/rollback (10), HTTP contracts (4), and invalid control-character key regression observed failing before fixes. Final 65/65 tests (32 unit, 33 real DB integration), type checking, lint, build and audit passed; compiled server readiness, OpenAPI and unauthenticated 401 smoke checks passed. Existing foundation migration and tests preserved.
 - Antigravity reported 32/32 unit tests, type checking and lint passing, and inspected the order integration tests without executing them because its environment lacked TEST_DATABASE_URL. Codex independently reran all 65 tests (including 33 real database tests), type checking, lint, build, audit and the compiled fail-closed smoke check after the verdict. All passed; no regression fix was warranted.
+- Published Task 2 commit `8398002` on `origin/codex/task-2-orders`; remote HEAD was verified. [GitHub Actions run 51059943665](https://github.com/sarthak0065/tomato-live/actions/runs/51059943665) passed all steps, including real PostGIS service initialization and the full suite.
 
 ## Open issues
 
 - Unspecified evaluator response codes and payloads, cancellation rules, radius, ETA and tool names are tracked in SPEC.md. The reviewed design supplies provisional choices where possible.
 - Hosting and actual live LLM configuration are pending.
 - Docker is unavailable locally, so the local app container build and Compose execution remain unverified. Local real database tests ran against an isolated PostgreSQL 15.20/PostGIS 3.3 WSL cluster; remote CI verified its PostGIS service and full test suite.
-- JWT and evaluator token integration, authenticated live order contract verification, future payment/dispatch/tracking/AI routes, and live deployment remain pending. D11 records provisional order payloads, response codes and cancellation rules; no refund behavior is assumed. Task 2 remote CI is pending publication.
+- JWT and evaluator token integration, authenticated live order contract verification, future payment/dispatch/tracking/AI routes, and live deployment remain pending. D11 records provisional order payloads, response codes and cancellation rules; no refund behavior is assumed.
 
 ## Next action
 
-Publish the verified Task 2 commit and integrate into `main` after CI passes. Next implementation task is Task 3 — signed payment webhook and atomic payment protection.
+Task 2 is reviewed, published and verified by CI. Next implementation task after integration into `main` is Task 3 — signed payment webhook and atomic payment protection.
