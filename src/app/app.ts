@@ -4,12 +4,14 @@ import type { Writable } from 'node:stream';
 import { ApiError, installErrorHandling } from './errors.js';
 import { loggerOptions } from './logger.js';
 import { registerOrderRoutes, type OrderRouteOptions } from '../orders/routes.js';
+import { registerEvalRoutes, type EvalRouteOptions } from '../eval/routes.js';
 
 interface AppOptions {
   readiness: () => Promise<boolean>;
   logLevel: string;
   logStream?: Writable;
   orders?: OrderRouteOptions;
+  evalActors?: EvalRouteOptions;
 }
 
 const statusResponse = (status: string) => ({
@@ -22,7 +24,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
   const app = Fastify({ logger: loggerOptions(options.logLevel, options.logStream), bodyLimit: 1024 * 1024 });
   installErrorHandling(app);
   app.register(swagger, {
-    openapi: { openapi: '3.0.3', info: { title: 'Tomato Live API', version: '0.1.0' } },
+    openapi: { openapi: '3.0.3', info: { title: 'Tomato Live API', version: '0.1.0' }, components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } } },
   });
   app.register(async (routes) => {
     routes.get('/health', {
@@ -41,6 +43,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
       return { status: 'ready' };
     });
     if (options.orders) registerOrderRoutes(routes, options.orders);
+    if (options.evalActors) registerEvalRoutes(routes, options.evalActors);
     routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
   });
   return app;

@@ -2,13 +2,22 @@ import { ConfigError, readConfig } from './app/config.js';
 import { buildApp } from './app/app.js';
 import { createPool, isDatabaseReady } from './db/pool.js';
 import { OrderService } from './orders/service.js';
+import { readAuthConfig } from './auth/config.js';
+import { JwtService } from './auth/jwt.js';
+import { createAuthenticationResolver } from './auth/actors.js';
+import { EvalActorService } from './eval/service.js';
 
 async function main() {
   const config = readConfig();
+  const jwt = new JwtService(readAuthConfig());
   const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
     app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
   });
-  const app = buildApp({ readiness: () => isDatabaseReady(pool), logLevel: config.logLevel, orders: { service: new OrderService(pool) } });
+  const app = buildApp({
+    readiness: () => isDatabaseReady(pool), logLevel: config.logLevel,
+    orders: { service: new OrderService(pool), authenticate: createAuthenticationResolver(pool, jwt) },
+    evalActors: { service: new EvalActorService(pool, jwt), enabled: config.enableEvalActors },
+  });
   let shuttingDown = false;
   const shutdown = async () => {
     if (shuttingDown) return;

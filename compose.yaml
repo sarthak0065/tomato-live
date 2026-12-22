@@ -20,10 +20,12 @@ services:
     build: .
     environment:
       DATABASE_URL: ${CONTAINER_DATABASE_URL:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-3600}
       HOST: 0.0.0.0
       PORT: "3000"
       LOG_LEVEL: info
-      ENABLE_EVAL_ACTORS: "false"
+      ENABLE_EVAL_ACTORS: ${ENABLE_EVAL_ACTORS:-false}
     command: ["sh", "-c", "node dist/db/migrate-cli.js && node dist/server.js"]
     ports:
       - "127.0.0.1:3000:3000"

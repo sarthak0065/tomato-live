@@ -17,6 +17,7 @@ export function installErrorHandling(app: FastifyInstance): void {
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) {
+      if (error.statusCode === 401) reply.header('WWW-Authenticate', 'Bearer');
       return reply.code(error.statusCode).send({ error: { code: error.code, message: error.message } });
     }
     if (typeof error === 'object' && error !== null && 'validation' in error && error.validation) {

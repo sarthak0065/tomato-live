@@ -1,5 +1,5 @@
-import type { FastifyInstance, FastifyRequest, FastifySchemaCompiler } from 'fastify';
-import type { ZodType } from 'zod';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { zodCompiler } from '../app/validation.js';
 import { ApiError } from '../app/errors.js';
 import { createOrderSchema, headersSchema, paramsSchema, statusSchema } from './contracts.js';
 import { type OrderService, type Principal } from './service.js';
@@ -7,7 +7,7 @@ import { orderStatuses } from './state.js';
 
 export interface OrderRouteOptions {
   service: OrderService;
-  // Supplied only by the eventual verified authentication adapter.
+  // Supplied by the verified authentication adapter; omitted only in fail-closed tests.
   authenticate?: (request: FastifyRequest) => Principal | null | Promise<Principal | null>;
 }
 
@@ -31,19 +31,6 @@ const errorResponse = {
 const errors = { 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse, 500: errorResponse };
 const params = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } };
 
-// Validate the original HTTP input with the same domain schemas rather than allowing
-// JSON Schema coercion (e.g. a boolean becoming a numeric total).
-function zodCompiler(schemas: Partial<Record<string, ZodType>>): FastifySchemaCompiler<unknown> {
-  return ({ httpPart }) => {
-    const schema = httpPart ? schemas[httpPart] : undefined;
-    if (!schema) throw new Error('Order route is missing its input validator');
-    return (value) => {
-      const result = schema.safeParse(value);
-      return result.success ? { value } : { error: new ApiError(400, 'VALIDATION_ERROR', 'Invalid request') };
-    };
-  };
-}
-
 export function registerOrderRoutes(app: FastifyInstance, options: OrderRouteOptions): void {
   const authenticated = new WeakMap<FastifyRequest, Principal>();
   const authenticate = async (request: FastifyRequest) => {
@@ -61,7 +48,7 @@ export function registerOrderRoutes(app: FastifyInstance, options: OrderRouteOpt
     onRequest: authenticate,
     validatorCompiler: zodCompiler({ headers: headersSchema, body: createOrderSchema }),
     schema: {
-      description: 'Create an order for the authenticated customer. An equivalent retry returns the original creation result.',
+      description: 'Create an order for the authenticated customer. An equivalent retry returns the original creation result.', security: [{ bearerAuth: [] }],
       headers: { type: 'object', required: ['idempotency-key'], properties: { 'idempotency-key': { type: 'string', minLength: 1, maxLength: 128 } } },
       body: { type: 'object', additionalProperties: false, required: ['restaurant_id', 'total'], properties: { restaurant_id: { type: 'string', format: 'uuid' }, total: { anyOf: [{ type: 'number' }, { type: 'string' }] } } },
       response: { 201: orderResponse, ...errors },
@@ -74,14 +61,14 @@ export function registerOrderRoutes(app: FastifyInstance, options: OrderRouteOpt
   app.get<{ Params: { id: string } }>('/api/orders/:id', {
     onRequest: authenticate,
     validatorCompiler: zodCompiler({ params: paramsSchema }),
-    schema: { description: 'Read an order within the authenticated actor scope.', params, response: { 200: orderResponse, ...errors } },
+    schema: { description: 'Read an order within the authenticated actor scope.', security: [{ bearerAuth: [] }], params, response: { 200: orderResponse, ...errors } },
   }, async (request) => options.service.get(principal(request), request.params.id));
 
   app.post<{ Params: { id: string } }>('/api/orders/:id/status', {
     onRequest: authenticate,
     validatorCompiler: zodCompiler({ params: paramsSchema, body: statusSchema }),
     schema: {
-      description: 'Advance an order through a legal, authorized transition.',
+      description: 'Advance an order through a legal, authorized transition.', security: [{ bearerAuth: [] }],
       params,
       body: { type: 'object', additionalProperties: false, required: ['status'], properties: { status: { type: 'string', enum: orderStatuses } } },
       response: { 200: orderResponse, ...errors },

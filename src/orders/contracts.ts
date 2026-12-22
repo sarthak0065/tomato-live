@@ -1,14 +1,10 @@
 import { z } from 'zod';
-import { ApiError } from '../app/errors.js';
+export { parseInput } from '../app/validation.js';
 import { orderStatuses } from './state.js';
+import { idSchema } from '../auth/principal.js';
+export { idSchema, principalSchema, type Principal } from '../auth/principal.js';
 
-export const idSchema = z.uuid().transform((value) => value.toLowerCase());
 export const keySchema = z.string().min(1).max(128).regex(/^[\x20-\x7e]+$/).refine((value) => value.trim().length > 0);
-export const principalSchema = z.object({
-  id: idSchema,
-  role: z.enum(['customer', 'restaurant', 'rider', 'admin']),
-});
-export type Principal = z.infer<typeof principalSchema>;
 
 // Normalize decimal representations without floating-point rounding before hashing or writing.
 export const totalSchema = z.union([z.number(), z.string()]).transform((value, context) => {
@@ -28,9 +24,3 @@ export const createOrderSchema = z.strictObject({
 export const statusSchema = z.strictObject({ status: z.enum(orderStatuses) });
 export const paramsSchema = z.object({ id: idSchema });
 export const headersSchema = z.object({ 'idempotency-key': keySchema });
-
-export function parseInput<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
-  const result = schema.safeParse(input);
-  if (!result.success) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid request');
-  return result.data;
-}

@@ -28,6 +28,18 @@ Remote foundation CI [run 51053051767](https://github.com/sarthak0065/tomato-liv
 
 Task 2 adds 40 tests (17 unit and 23 integration). Combined suite 65/65 passed against real PostgreSQL/PostGIS, with type checking, lint, build and audit passing. No changed migrations or previously existing tests. Antigravity reported PASS with 32/32 unit tests, type checking and lint passing; its database tests were inspected but not run. Codex then independently reran the full 65-test suite and all local checks successfully. [Task 2 CI run 51059943665](https://github.com/sarthak0065/tomato-live/actions/runs/51059943665) passed on `8398002` with a real PostGIS service.
 
+## M1 and HOOK1 verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| M1, D6, D12 | Nine unit tests: signed four-role JWTs, explicit HS256, wrong algorithm/signature/issuer/audience, missing/invalid/expired claims, future/overlong lifetime, tampering and required configured secret. | Passed |
+| M1, API1, API2, API5 | Real DB HTTP tests: missing/tampered/expired/unknown/mismatched-role JWTs return 401 with Bearer challenge, noncustomer creation denied, customer/restaurant cross-owner access denied, active assigned rider restrictions and admin read/cancel with trusted operator issuance. | Passed |
+| HOOK1, D9 | Flag disabled 404 and OpenAPI exclusion; enabled exact unauthenticated shape; strict counts, sum, capacity and coordinates; reject admin/role override; verify three token roles, persisted actor IDs and fresh PostGIS rider positions, requested capacity; 100 riders/300 customers batch. | Passed |
+| HOOK1, D9 | Two API instances share the source-IP DB counter; 60th allowed/61st denied, spoofed forwarding ignored, stale records cleaned; failed signing rolls back all seeded actors/riders/positions. | Passed |
+| M1, API1, API2, API5, HOOK1 | Compiled server required-secret startup check, flag default off, real enabled endpoint, customer JWT creation/read, cross-owner denial, operator admin CLI and correct OpenAPI security. | Passed locally; deployed evaluation remains pending. |
+
+M1/HOOK1 adds 18 tests (9 unit, 9 integration). Combined suite 83/83 passed (41 unit, 42 real DB integration), with type checking, lint, build and audit passing. Existing migrations and prior tests were preserved. Owner supplied independent Antigravity PASS with no blocking findings; Codex reran the full suite and static checks successfully. Remote CI is pending publication. M3 location ingestion and M4 worker behavior are still planned.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |
