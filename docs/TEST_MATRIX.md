@@ -1,0 +1,68 @@
+# Requirement-to-test traceability
+
+Exact paths and fields come from SPEC.md. Test names are suggested identifiers. Live indicates deployed verification. See PROGRESS.md for execution status.
+
+| ID | Planned test/evidence | Level | Live |
+| --- | --- | --- | --- |
+| O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |
+| O2 | `ready_enqueues_without_inline_dispatch`, `worker_recovers_pending_job_after_restart`, `location_ping_ingested`, `sse_gateway_delivers` | Integration | Yes |
+| API1 | `post_orders_requires_idempotency_key`, `same_key_same_order`, `same_key_different_body_rejected` | API/integration | Yes |
+| API2 | `post_order_status_legal_and_illegal_transitions`, `status_role_scope` | API | Yes |
+| API3 | `post_rider_location_validates_actor_and_coordinates` | API | Yes |
+| API4 | `post_offer_accept_current_unexpired_only`, `late_accept_rejected` | API/race | Yes |
+| API5 | `get_order_has_id_status_total`, `get_order_scope` | API | Yes |
+| API6 | `track_sse_auth_owner_events_and_eta` | API/integration | Yes |
+| API7 | `support_ask_uses_authorized_tools`, `support_never_invents_status` | API/tool mock | Yes |
+| HOOK1 | `eval_actors_flag_controls_route`, `eval_actors_exact_shape_no_extra_auth`, `eval_admin_token_prevented`, `eval_capacity_and_fresh_near_positions`, `eval_count_bounds_and_rate_limit` | API contract | Yes |
+| HOOK2 | `rider_offers_exact_offer_id_order_id_shape_and_scope` | API contract | Yes |
+| HOOK3 | `payment_raw_body_hmac_t_v1_contract`, `forged_signature_rejected`, `replayed_event_409_no_second_effect` | API/integration | Yes |
+| M1 | `jwt_roles_all_four`, `invalid_input_rejected`, `consistent_error_envelope`, `openapi_documents_routes` | API | Yes |
+| M2 | `state_path_and_cancellation`, `illegal_transition_rejected`, `concurrent_idempotent_creation` | Unit/integration | Yes |
+| M3 | `100_riders_ping_every_5_seconds`, `nearest_rider_query`, `silent_60_seconds_offline`, `optional_metadata_stale_ping_ignored`, `no_metadata_receipt_order` | Integration/load | Yes |
+| M4 | `ready_offer_nearest_in_radius`, `offer_expires_at_30_seconds_and_moves_on`, `parallel_accept_zero_double_assignment`, `parallel_accept_capacity`, `accept_expiry_race_after_lock_wait`, `worker_crash_recovery`, `evaluator_100_riders_300_orders_120_seconds` | Integration/load | Yes |
+| M5 | `customer_receives_location_and_status`, `eta_updates`, `other_customer_cannot_subscribe`, `reconnect_behavior`, `cross_process_sse_snapshot_replay`, `snapshot_commit_race_no_loss` | Integration | Yes |
+| M6 | `payment_signature_and_timestamp`, `payment_idempotent`, `order_acceptance_waits_for_payment`, `concurrent_duplicate_webhooks`, `distinct_event_ids_same_order`, `amount_mismatch_rejected`, `forged_and_replayed_webhooks_rejected` | Integration | Yes |
+| M7 | `where_is_my_order_grounded`, `why_late_grounded`, `delay_reason_for_ops`, `tool_failure_does_not_fabricate`, `provider_failure_is_explicit`, `live_provider_tool_call` | Integration/tool mock + live provider | Yes |
+| G1 | Race suite with multiple workers, concurrent accept, expiry, retry, and capacity contention | Integration | Recommended |
+| G2 | Simulator creates 200 orders and 100 moving riders; report outcomes and invariant violations | Load script | Recommended |
+| B1 | If selected: two compatible orders on one rider and route; no capacity or assignment breach | Integration | Yes |
+| B2 | If selected: surge-aware selection changes decision predictably | Integration | Yes |
+| B3 | If selected: request limit enforced without breaking evaluator hooks or tracking | API/load | Yes |
+| SUB1 | Owner checks dates, solo rule, and explains shipped code | Manual | N/A |
+| SUB2 | 20-minute mock walkthrough covers the three named questions and evidence | Manual | N/A |
+| SUB3 | Public repo creation timestamp, commit history, secret-history scan | Manual | N/A |
+| SUB4 | Verify GitHub URL, working solution URL, and 3-line/600-character description before submit | Manual | Yes |
+| SUB5 | Incognito smoke test and uptime monitoring through stated date | Manual/monitor | Yes |
+| SUB6 | README setup, `.env.example`, test logins, feature status, AI log; architecture diagram/model/trade-offs; exact route/tool-name audit; secret scan | Docs/manual | Yes |
+
+## Review regression scenarios
+
+Run concurrency tests against real PostgreSQL using independent connections/processes and barriers or explicit lock waits. Assert committed database state and HTTP results, not just request success counts.
+
+| Requirement / decision | Scenario and acceptance evidence |
+| --- | --- |
+| M4 / D3–D4 | Two workers attempt to offer the same READY order. Exactly one PENDING offer and one expiry job for that offer survive. Direct conflicting inserts violate the partial uniqueness constraints. |
+| M4 / D4 | Accept competes with expiry. Hold the relevant lock until after deadline; even a transaction begun before expiry rejects late acceptance. Test accept-first and expiry-first outcomes, including duplicate expiry jobs; never both an active assignment and a replacement offer. |
+| M4 / D4 | By separate connections, accept offers for multiple orders against a rider with capacity 2 and one existing active assignment. At most one succeeds; active count remains ≤2. Deliver/cancel and retry release once. |
+| O2, M4 / D3 | Kill worker after claim, before transaction commit, after offer/expiry commit, and after expiry scheduling. Reclaim expired leases, fence stale owner, process due expiry and recover without duplicate effects. |
+| HOOK3, M6 / D7 | Concurrent identical signed event IDs yield one success and one 409. Concurrent distinct event IDs for the same unpaid order also yield one success and one 409. Replay same event ID for a different order cannot pay it. Verify exactly one paid marker/event and no duplicate transition. |
+| HOOK3, M6 / D7 | Forged signature, altered raw body, stale timestamp, wrong amount, unknown order and unauthorized type do not mark order paid; ACCEPTED before payment is rejected. Verify precise amount comparison. |
+| HOOK1 / D9 | Route disabled by default; enabled request with documented shape and no auth header succeeds. Unexpected admin field/role is rejected; decode all returned JWTs, verify only requested customer/restaurant/rider roles, exact response keys, and capacity persisted. Invalid counts, coordinates and capacity fail; limiter accepts expected legitimate batches including 100 riders and 300 customers. |
+| HOOK1, M3 / D9 | Seed riders within 100 m of supplied coordinates; last-seen is fresh using database time, riders eligible immediately, requested capacity persists. |
+| M3 / D2 | Simulate 100 riders with one ping every 5 seconds for 120 seconds (about 2,400 pings); report successful writes, latency and query plan. Exclude silent riders at 60 seconds. Stale optional metadata is ignored; without metadata verify receipt-order behavior. |
+| M4 / D3–D4 | Evaluator-shaped load: 100 riders, 300 orders submitted over 120 seconds; keep riders moving and cycle completed assignments to exercise capacity. Report attempted/successful orders, assignment latency, and **zero double assignments and zero capacity violations** throughout (transaction audit/repeated observations, not only final rows). Separate G2 simulator retains its 200-order/100-rider requirement. |
+| M5 / D5 | Separate API/SSE and worker processes on same DB. Commit status/assignment/location during snapshot setup and polling; every subsequent event arrives in increasing per-order ID order. Rollbacks emit nothing. Disconnect/reconnect with Last-Event-ID, test invalid/expired cursor snapshot, heartbeat, revoked access and no missed commits. |
+| M7 / D8 | Tool access scoped to JWT and requested order; prompt injection or another customer's ID cannot disclose facts. Verify reason precedence and UNKNOWN/NONE when appropriate; provider outage/missing tool call yields explicit error. Demonstrate live provider tool execution separately from mocked tests. |
+## Rubric acceptance checklist
+
+| Rubric area | Minimum convincing evidence |
+| --- | --- |
+| API/auth (10) | Four role tokens, validation/error examples, `/docs`, exact endpoint smoke test |
+| State/idempotency (15) | Illegal-transition rejection and concurrent same-key request evidence |
+| Location (10) | Ping load, nearest query plan/latency, 60-second cutoff |
+| Dispatch (20) | 100 riders / 300 orders over 120 seconds, zero double assignment/capacity violations, late accept and recovery results |
+| Realtime/ETA (15) | Observed SSE location/status events and ETA changes on live link |
+| Payment (10) | Signed success, forged signature failure, duplicate/replay behavior on live link |
+| AI (10) | Live provider tool-call trace matched to real order; unknown facts and failures handled explicitly |
+| Engineering (10) | CI tests, reproducible Docker deployment, README/architecture, clean secret scan |
+| Bonus (+30) | At least one chosen feature demonstrated live without regressing mandatory behavior |
