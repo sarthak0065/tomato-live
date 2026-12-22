@@ -1,13 +1,14 @@
 import { ConfigError, readConfig } from './app/config.js';
 import { buildApp } from './app/app.js';
 import { createPool, isDatabaseReady } from './db/pool.js';
+import { OrderService } from './orders/service.js';
 
 async function main() {
   const config = readConfig();
   const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
     app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
   });
-  const app = buildApp({ readiness: () => isDatabaseReady(pool), logLevel: config.logLevel });
+  const app = buildApp({ readiness: () => isDatabaseReady(pool), logLevel: config.logLevel, orders: { service: new OrderService(pool) } });
   let shuttingDown = false;
   const shutdown = async () => {
     if (shuttingDown) return;

@@ -4,7 +4,7 @@ Updated 22 Dec 2026.
 
 ## Current task
 
-Task 1 — engineering foundation complete and locally verified. Independent Antigravity verdict: PASS. No confirmed blocking defects were reported.
+Task 2 — order state machine and idempotency, implemented and locally verified on `codex/task-2-orders` from integrated `main`. Independent Antigravity verdict: PASS with no confirmed defects.
 
 ## Completed
 
@@ -18,14 +18,18 @@ Task 1 — engineering foundation complete and locally verified. Independent Ant
 - Final local verification on Node 22.24.0: 25/25 tests (15 unit, 10 real PostgreSQL/PostGIS integration), strict type checking, lint, build, and dependency audit passed. Compiled migration CLI and HTTP health/readiness/OpenAPI smoke test passed. Compose and CI YAML parsed; PostGIS image tag exists.
 - Antigravity independently reviewed foundation source, migration, tests and configuration and reported PASS with 15/15 unit tests, type checking and linting passing. Codex reran unit and real database integration tests independently (25/25 combined), type checking, lint, build, audit, compiled migration and HTTP smoke test after receiving the verdict. All passed; no regression fix was warranted.
 - Published foundation commit `41d8cdf` to `origin/codex/foundation` and verified the matching remote commit. [GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) succeeded, including PostGIS container setup, dependency installation, linting, type checking, build and the full test suite.
+- Fast-forwarded foundation into `main` at `e699211`; [main CI run 51055798668](https://github.com/sarthak0065/tomato-live/actions/runs/51055798668) passed.
+- Implemented Task 2 (M2, API1, API2, API5): legal state/role policy, DB-backed actor-scoped creation idempotency, immutable duplicate response, atomic order/status events and first READY job, cancellation cleanup and assignment release. Added order routes with a trusted authentication resolver interface and fail-closed default. Payment and identities used only in test fixtures.
+- Red/green verification: state policy (17 tests), creation/idempotency/read (9), transition/concurrency/rollback (10), HTTP contracts (4), and invalid control-character key regression observed failing before fixes. Final 65/65 tests (32 unit, 33 real DB integration), type checking, lint, build and audit passed; compiled server readiness, OpenAPI and unauthenticated 401 smoke checks passed. Existing foundation migration and tests preserved.
+- Antigravity reported 32/32 unit tests, type checking and lint passing, and inspected the order integration tests without executing them because its environment lacked TEST_DATABASE_URL. Codex independently reran all 65 tests (including 33 real database tests), type checking, lint, build, audit and the compiled fail-closed smoke check after the verdict. All passed; no regression fix was warranted.
 
 ## Open issues
 
 - Unspecified evaluator response codes and payloads, cancellation rules, radius, ETA and tool names are tracked in SPEC.md. The reviewed design supplies provisional choices where possible.
 - Hosting and actual live LLM configuration are pending.
 - Docker is unavailable locally, so the local app container build and Compose execution remain unverified. Local real database tests ran against an isolated PostgreSQL 15.20/PostGIS 3.3 WSL cluster; remote CI verified its PostGIS service and full test suite.
-- Future feature routes, JWT authentication, OpenAPI feature contracts, and live deployment remain pending.
+- JWT and evaluator token integration, authenticated live order contract verification, future payment/dispatch/tracking/AI routes, and live deployment remain pending. D11 records provisional order payloads, response codes and cancellation rules; no refund behavior is assumed. Task 2 remote CI is pending publication.
 
 ## Next action
 
-Task 1 has been published and verified. Next implementation task is Task 2 — orders/state machine and idempotency.
+Publish the verified Task 2 commit and integrate into `main` after CI passes. Next implementation task is Task 3 — signed payment webhook and atomic payment protection.

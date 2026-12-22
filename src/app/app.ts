@@ -3,11 +3,13 @@ import swagger from '@fastify/swagger';
 import type { Writable } from 'node:stream';
 import { ApiError, installErrorHandling } from './errors.js';
 import { loggerOptions } from './logger.js';
+import { registerOrderRoutes, type OrderRouteOptions } from '../orders/routes.js';
 
 interface AppOptions {
   readiness: () => Promise<boolean>;
   logLevel: string;
   logStream?: Writable;
+  orders?: OrderRouteOptions;
 }
 
 const statusResponse = (status: string) => ({
@@ -38,6 +40,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
       if (!ready) throw new ApiError(503, 'NOT_READY', 'Service is not ready');
       return { status: 'ready' };
     });
+    if (options.orders) registerOrderRoutes(routes, options.orders);
     routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
   });
   return app;

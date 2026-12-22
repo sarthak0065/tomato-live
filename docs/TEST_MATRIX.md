@@ -8,13 +8,25 @@ Exact paths and fields come from SPEC.md. Test names are suggested identifiers. 
 | --- | --- | --- |
 | M1, D6 | Config defaults, routing, error envelope, validation failures, structured log redaction, `/docs` | 15 local unit tests passed (including health and readiness). JWT and feature authorization remain pending. |
 | O2, M3, D2–D5, D7 | Real PostgreSQL/PostGIS migration concurrency/re-run, role and capacity constraints, geography distance, exact amounts and paid gate, idempotency uniqueness, payment event/order uniqueness, pending offer/active assignment uniqueness, jobs and tracking sequence/indexes | 10 local real-DB tests passed. Worker/acceptance races, ping and SSE tests remain pending. |
-| SUB6, Engineering | Strict type checking, ESLint, build, compiled migration CLI and server smoke, dependency audit | Passed locally. CI and Docker YAML parsed; Docker execution and remote CI remain unverified. |
+| SUB6, Engineering | Strict type checking, ESLint, build, compiled migration CLI and server smoke, dependency audit | Passed locally and foundation CI passed. Local Docker app execution remains unverified. |
 
 These results establish foundation behavior only; mandatory feature and live-link evidence below remains planned.
 
 Post-review verification: Antigravity reported PASS with 15/15 unit tests and successful type checking/linting. Codex reran all 25 tests (15 unit, 10 real PostgreSQL/PostGIS), type checking, lint, build, audit and compiled HTTP/migration smoke successfully. This preserves the distinction between local DB verification and pending deployed checks.
 
 Remote foundation CI [run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed on commit `41d8cdf`, including PostGIS service startup and the full suite. The app's live deployment remains pending.
+
+## Task 2 order verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| M2, D11 | 17 unit tests for every legal forward/cancel transition, illegal/terminal transitions and unpaid gate. | Passed |
+| API1, M2, D11 | Real DB creation, original response after later status change, canonical amount/UUID equivalence, actor-scoped keys, conflict, simultaneous equivalent and conflicting requests, input/role rejection. | Passed |
+| API2, API5, M2, D11 | Real DB role/ownership checks, legal path with payment/assignment fixtures, cancellation, delivery release, parallel READY, competing cancellation/pickup, status/job/event rollback under constraint failures. | Passed |
+| M1, API1, API2, API5 | Four real DB HTTP tests using explicit test authenticator, rejected fabricated default auth, rejected invalid body/header without coercion, scope/payment checks and OpenAPI paths. Compiled server default-auth smoke returned 401. | Passed; JWT/evaluator-token and authenticated live contract deferred. |
+| O2, M4, M5 | Initial READY creates one durable job; order transaction appends ordered status events; terminal cancellation fences queued/leased jobs and releases active assignment. | Passed for Task 2; actual worker, capacity races, SSE and ETA remain pending. |
+
+Task 2 adds 40 tests (17 unit and 23 integration). Combined suite 65/65 passed against real PostgreSQL/PostGIS, with type checking, lint, build and audit passing. No changed migrations or previously existing tests. Antigravity reported PASS with 32/32 unit tests, type checking and lint passing; its database tests were inspected but not run. Codex then independently reran the full 65-test suite and all local checks successfully. Task 2 remote CI is pending publication.
 
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
