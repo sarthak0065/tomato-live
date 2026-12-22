@@ -8,6 +8,7 @@ Codex is the primary implementation agent. Antigravity independently reviews and
 - Use strict TypeScript, Fastify, PostgreSQL/PostGIS, a durable PostgreSQL dispatch queue, JWT, SSE, Zod, Vitest, Docker, GitHub Actions, OpenAPI, and authorized AI tool calls as the proposed stack, subject to owner approval and evaluator compatibility.
 - Write focused tests for state transitions, races, retries, expiry, signatures, access control, and deployed contracts. Verify claims with fresh results. Review generated code and explain each major component to the owner.
 - Use Superpowers for planning and verification, RTK for concise terminal output, Context Mode for large outputs, and Serena for semantic code navigation when useful. Read narrowly and avoid repeated agent workflows or unrelated refactoring.
+- When RTK is available, explicitly prefix supported commands with `rtk` (e.g. `rtk git status`, `rtk git diff`, `rtk git log`, `rtk ls`, `rtk rg`, `rtk npm test`); do not rely solely on hooks. Check compatibility as needed. Use raw commands if RTK is unavailable, unsupported, or exact unfiltered debugging/verification output is required. Preserve failing tests, errors and security-relevant evidence.
 - Never commit credentials, webhook secrets, tokens, or evaluation secrets. Keep `.env.example` free of values. Do not log raw authorization headers or webhook secrets.
 - Keep AI work and human verification accurate in `docs/AI_USAGE.md`. Do not claim tests, deployment, review, or owner understanding without evidence.
 
