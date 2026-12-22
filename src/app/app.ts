@@ -1,0 +1,44 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import swagger from '@fastify/swagger';
+import type { Writable } from 'node:stream';
+import { ApiError, installErrorHandling } from './errors.js';
+import { loggerOptions } from './logger.js';
+
+interface AppOptions {
+  readiness: () => Promise<boolean>;
+  logLevel: string;
+  logStream?: Writable;
+}
+
+const statusResponse = (status: string) => ({
+  type: 'object',
+  required: ['status'],
+  properties: { status: { type: 'string', const: status } },
+});
+
+export function buildApp(options: AppOptions): FastifyInstance {
+  const app = Fastify({ logger: loggerOptions(options.logLevel, options.logStream), bodyLimit: 1024 * 1024 });
+  installErrorHandling(app);
+  app.register(swagger, {
+    openapi: { openapi: '3.0.3', info: { title: 'Tomato Live API', version: '0.1.0' } },
+  });
+  app.register(async (routes) => {
+    routes.get('/health', {
+      schema: { response: { 200: statusResponse('ok') } },
+    }, async () => ({ status: 'ok' }));
+    routes.get('/ready', {
+      schema: { response: { 200: statusResponse('ready') } },
+    }, async () => {
+      let ready = false;
+      try {
+        ready = await options.readiness();
+      } catch {
+        // Dependency errors are intentionally mapped to a safe public message.
+      }
+      if (!ready) throw new ApiError(503, 'NOT_READY', 'Service is not ready');
+      return { status: 'ready' };
+    });
+    routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
+  });
+  return app;
+}

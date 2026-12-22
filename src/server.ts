@@ -1,0 +1,36 @@
+import { ConfigError, readConfig } from './app/config.js';
+import { buildApp } from './app/app.js';
+import { createPool, isDatabaseReady } from './db/pool.js';
+
+async function main() {
+  const config = readConfig();
+  const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
+    app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
+  });
+  const app = buildApp({ readiness: () => isDatabaseReady(pool), logLevel: config.logLevel });
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try {
+      await app.close();
+    } finally {
+      await pool.end();
+    }
+  };
+
+  process.once('SIGTERM', () => { void shutdown().catch(() => { process.exitCode = 1; }); });
+  process.once('SIGINT', () => { void shutdown().catch(() => { process.exitCode = 1; }); });
+  try {
+    await app.listen({ host: config.host, port: config.port });
+  } catch {
+    app.log.error({ code: 'SERVER_START_FAILED' }, 'Server failed to start');
+    await shutdown();
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof ConfigError ? error.message : 'Server startup failed.');
+  process.exitCode = 1;
+});

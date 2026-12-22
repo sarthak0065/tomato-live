@@ -2,6 +2,18 @@
 
 Exact paths and fields come from SPEC.md. Test names are suggested identifiers. Live indicates deployed verification. See PROGRESS.md for execution status.
 
+## Task 1 foundation verification
+
+| Requirement / decision | Actual verification | Result |
+| --- | --- | --- |
+| M1, D6 | Config defaults, routing, error envelope, validation failures, structured log redaction, `/docs` | 15 local unit tests passed (including health and readiness). JWT and feature authorization remain pending. |
+| O2, M3, D2–D5, D7 | Real PostgreSQL/PostGIS migration concurrency/re-run, role and capacity constraints, geography distance, exact amounts and paid gate, idempotency uniqueness, payment event/order uniqueness, pending offer/active assignment uniqueness, jobs and tracking sequence/indexes | 10 local real-DB tests passed. Worker/acceptance races, ping and SSE tests remain pending. |
+| SUB6, Engineering | Strict type checking, ESLint, build, compiled migration CLI and server smoke, dependency audit | Passed locally. CI and Docker YAML parsed; Docker execution and remote CI remain unverified. |
+
+These results establish foundation behavior only; mandatory feature and live-link evidence below remains planned.
+
+Post-review verification: Antigravity reported PASS with 15/15 unit tests and successful type checking/linting. Codex reran all 25 tests (15 unit, 10 real PostgreSQL/PostGIS), type checking, lint, build, audit and compiled HTTP/migration smoke successfully. This preserves the distinction between local DB verification and pending deployed checks.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |

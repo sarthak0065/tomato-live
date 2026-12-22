@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgis/postgis:15-3.5
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_DB: tomato_live
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato -d tomato_live"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: ${CONTAINER_DATABASE_URL:-}
+      HOST: 0.0.0.0
+      PORT: "3000"
+      LOG_LEVEL: info
+      ENABLE_EVAL_ACTORS: "false"
+    command: ["sh", "-c", "node dist/db/migrate-cli.js && node dist/server.js"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

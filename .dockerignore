@@ -1,0 +1,12 @@
+.git
+.serena
+.vscode
+.superpowers
+node_modules
+dist
+coverage
+.env
+.env.*
+*.log
+docs
+tests
