@@ -12,3 +12,40 @@ Codex is the primary implementation agent. Antigravity independently reviews and
 - Keep AI work and human verification accurate in `docs/AI_USAGE.md`. Do not claim tests, deployment, review, or owner understanding without evidence.
 
 Read `docs/PROGRESS.md` for the current stage and next authorized action.
+
+## Automated Git Workflow
+
+After every completed implementation task:
+
+1. Run relevant tests, type checking and linting.
+2. Verify the implementation against its acceptance criteria.
+3. Inspect Git status and diffs.
+4. Check changed files for credentials, secrets, environment files and unrelated changes.
+5. Update relevant project documentation, progress records and AI usage logs.
+6. Stage only files belonging to the completed task.
+7. Create a descriptive conventional commit.
+8. Automatically push the commit to the configured GitHub origin.
+9. Verify the push succeeded.
+
+Use appropriate commit prefixes: feat, fix, test, docs, refactor, chore, ci.
+
+Create separate, meaningful commits for logically distinct completed tasks.
+
+Never:
+
+- Fabricate or backdate commit history.
+- Commit credentials, secrets or private environment files.
+- Force-push or rewrite existing commit history.
+- Commit failing or incomplete implementations as completed features.
+- Stage unrelated user changes.
+- Push to an unrelated repository.
+
+If verification fails, fix the problem before committing. If GitHub authentication, a merge conflict or a security issue blocks the push, stop and notify me.
+
+When a task requires independent Antigravity review, wait for its verdict and resolve blocking findings before committing.
+
+You have standing authorization to create and push ordinary verified project commits without requesting approval each time.
+
+Report the commit hash, commit message, verification results and push status in each task completion report.
+
+These rules supersede previous instructions requiring my separate approval for ordinary commits and pushes.
