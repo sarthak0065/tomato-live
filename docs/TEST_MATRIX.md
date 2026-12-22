@@ -40,6 +40,17 @@ Task 2 adds 40 tests (17 unit and 23 integration). Combined suite 65/65 passed a
 
 M1/HOOK1 adds 18 tests (9 unit, 9 integration). Combined suite 83/83 passed (41 unit, 42 real DB integration), with type checking, lint, build and audit passing. Existing migrations and prior tests were preserved. Owner supplied independent Antigravity PASS with no blocking findings; Codex reran the full suite and static checks successfully. [M1/HOOK1 CI run 51063916452](https://github.com/sarthak0065/tomato-live/actions/runs/51063916452) passed on `0d03ece` with a real PostGIS service. M3 location ingestion and M4 worker behavior are still planned.
 
+## Task 3 payment verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| HOOK3, M6, D7 | Real HTTP signature over original formatted JSON; forged/altered bytes, missing and malformed signature, signed stale/future timestamps and inclusive ±300s boundary; invalid requests leave order unpaid. OpenAPI includes exact path, event body and signature header. Four unit checks for missing/blank secret and preservation of configured bytes. | Passed locally |
+| M6, D7 | Exact numeric token validation avoids rounding; wrong amount and raw excess precision rejected, zero and maximum money accepted. Unknown order, malformed/unsupported events and cancelled order rejected. | Passed locally |
+| HOOK3, M6, D7 | Concurrent identical and distinct IDs wait on a real PostgreSQL order lock across two Fastify instances; each race yields one 200 and one 409, one marker/event. Sequential cross-order replay and simultaneous cross-order reuse rejected by global uniqueness. | Passed locally |
+| M2, M6, D7 | Authenticated restaurant ACCEPTED rejected before payment and accepted after successful webhook; payment alone leaves status and tracking sequence unchanged. Real CHECK constraint failure after event insertion rolls back both writes, then retry succeeds. | Passed locally |
+
+Task 3 adds 27 tests (4 unit, 23 real PostgreSQL/PostGIS integration). Initial 21 integration tests failed with the absent route before implementation and went green; enhanced contention tests observed both connections blocked by the real order lock before release. Antigravity independently reported PASS (zero findings), 45/45 unit tests, type checking, lint and build passing; it inspected the database tests but could not execute them without `TEST_DATABASE_URL`. Codex independently reran the full 110/110 suite (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build after receiving the verdict. All passed. Deployed evaluator verification remains pending; publication CI results are tracked in GitHub Actions.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |

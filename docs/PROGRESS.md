@@ -4,7 +4,7 @@ Updated 22 Dec 2026.
 
 ## Current task
 
-Deferred Task 1 M1 authentication and authorization plus explicitly requested Task 5 HOOK1 evaluator actor seeding. Implemented and locally verified on `codex/m1-auth-eval` from integrated `main`. Owner supplied independent Antigravity verdict: PASS with no blocking findings.
+Task 3 — signed payment webhook and atomic payment protection (M6, HOOK3, D7). Implemented and locally verified on integrated `main`. Owner supplied independent Antigravity PASS (0 Critical, 0 High, 0 Medium, 0 Low) and authorized publication. Post-review verification passed.
 
 ## Completed
 
@@ -28,14 +28,17 @@ Deferred Task 1 M1 authentication and authorization plus explicitly requested Ta
 - Red/green verification: JWT/config tests and evaluator/auth HTTP integration tests failed before implementation; 401 Bearer challenge regression failed before fix. Final 83/83 (41 unit, 42 real DB integration), type checking, lint, build and audit passed. Compiled smoke verified required secret, default disabled evaluator hook, enabled seeding, customer JWT access, cross-customer 404, operator-issued admin JWT and OpenAPI security. No prior migration or test removed.
 - After the owner supplied Antigravity's PASS verdict, Codex reran the full 83-test suite, type checking, lint, build and dependency audit. All passed; no blocking findings or regression fixes were reported.
 - Published M1/HOOK1 commit `0d03ece` and verified remote branch HEAD. [GitHub Actions run 51063916452](https://github.com/sarthak0065/tomato-live/actions/runs/51063916452) passed all steps, including real PostGIS service initialization and the full test suite.
+- Task 3: scoped raw JSON parser, constant-time HMAC-SHA256 verification, inclusive ±300-second freshness, raw-token exact amount validation and PostgreSQL numeric comparison, configured provider secret, atomic payment event/paid marker using the order lock and existing unique constraints. Existing status transitions, migrations and auth boundaries preserved. Provisional response and eligibility choices documented in D7, README and OpenAPI.
+- TDD: 21 new real-DB HTTP tests first failed because the webhook route was absent. The initial sandboxed run could not connect to loopback PostgreSQL; the authorized real-DB run observed the expected failures. Corrected decimal normalization after the first implementation run, then passed all 21. Expanded tests to 23 integration and 4 configuration unit cases, including demonstrable PostgreSQL lock contention, a global event ID race, and rejection of an absent signature. Full local verification: 110/110 tests (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build passed. Independent review, CI and live evaluator webhook verification pending.
+- Antigravity independently reviewed Task 3 and reported PASS with zero findings at every severity. Its 45 unit tests, type checking, lint and build passed; database integration tests were inspected but not independently executed because `TEST_DATABASE_URL` was unavailable. Codex reran all 110 tests (45 unit and 65 real PostgreSQL/PostGIS integration), type checking, lint and build after the verdict; all passed. No blocking findings required changes. CI results for the published implementation are tracked in GitHub Actions.
 
 ## Open issues
 
 - Unspecified evaluator response codes and payloads, cancellation rules, radius, ETA and tool names are tracked in SPEC.md. The reviewed design supplies provisional choices where possible.
 - Hosting and actual live LLM configuration are pending.
 - Docker is unavailable locally, so the local app container build and Compose execution remain unverified. Local real database tests ran against an isolated PostgreSQL 15.20/PostGIS 3.3 WSL cluster; remote CI verified its PostGIS service and full test suite.
-- Deployed evaluator/authenticated order contract verification, payment webhook, rider location pings and dispatch worker, tracking and AI routes remain pending. D11 records provisional order contracts/cancellation rules. D12 records local JWT issuer/operator issuance assumptions; no public login was specified.
+- Deployed evaluator/authenticated order and payment contract verification, rider location pings and dispatch worker, tracking and AI routes remain pending. D7 records provisional payment contract choices; D11 records provisional order contracts/cancellation rules. D12 records local JWT issuer/operator issuance assumptions; no public login was specified.
 
 ## Next action
 
-M1/HOOK1 is reviewed, published and verified by CI. Next implementation task after integration into `main` is Task 3 — signed payment webhook and atomic payment protection.
+Task 3 independent review and post-review verification passed; the owner authorized commit and push to `main`. Verify remote HEAD and CI on the published commit. Next planned implementation is Task 4 — rider locations (M3, API3, D2), when the owner authorizes it.

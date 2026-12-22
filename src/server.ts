@@ -6,10 +6,12 @@ import { readAuthConfig } from './auth/config.js';
 import { JwtService } from './auth/jwt.js';
 import { createAuthenticationResolver } from './auth/actors.js';
 import { EvalActorService } from './eval/service.js';
+import { readPaymentSecret } from './payments/config.js';
 
 async function main() {
   const config = readConfig();
   const jwt = new JwtService(readAuthConfig());
+  const paymentSecret = readPaymentSecret();
   const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
     app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
   });
@@ -17,6 +19,7 @@ async function main() {
     readiness: () => isDatabaseReady(pool), logLevel: config.logLevel,
     orders: { service: new OrderService(pool), authenticate: createAuthenticationResolver(pool, jwt) },
     evalActors: { service: new EvalActorService(pool, jwt), enabled: config.enableEvalActors },
+    payments: { pool, secret: paymentSecret },
   });
   let shuttingDown = false;
   const shutdown = async () => {

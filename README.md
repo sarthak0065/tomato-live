@@ -7,7 +7,7 @@ A backend engineering competition project for order dispatch and live tracking. 
 Requires Node.js 22.13+ and npm. Docker Compose is recommended for the local database; an existing PostgreSQL 15+ server with PostGIS installed also works.
 
 1. Run `npm ci`.
-2. Copy `.env.example` to `.env` and fill in the database connection URL, a unique local PostgreSQL password, and `JWT_SECRET`. Generate a strong unique secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Never commit the filled file or the generated secret. The database service defaults to database name `tomato_live` and user `tomato`; use `127.0.0.1:5432` for its host and port. URL-encode the password when constructing a connection URL.
+2. Copy `.env.example` to `.env` and fill in the database connection URL, a unique local PostgreSQL password, `JWT_SECRET`, and `PAYMENT_WEBHOOK_SECRET` (the provider's shared secret). Generate unique local test secrets with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Never commit the filled file or the secrets. The database service defaults to database name `tomato_live` and user `tomato`; use `127.0.0.1:5432` for its host and port. URL-encode the password when constructing a connection URL.
 3. Run `docker compose up -d db` and wait until the service is healthy.
 4. Run `npm run migrate` to install the schema. The database role must be allowed to create PostGIS, or the extension must already be installed by the database administrator.
 5. Run `npm run dev` (default address `http://127.0.0.1:3000`).
@@ -26,6 +26,7 @@ For the optional containerized app, fill `CONTAINER_DATABASE_URL` with the same 
 | DB_POOL_MAX | 10 |
 | JWT_SECRET | Required for API startup and operator token issuance, at least 32 characters. Migration CLI only requires database configuration. |
 | JWT_TTL_SECONDS | 3600; allowed range 60–86400 |
+| PAYMENT_WEBHOOK_SECRET | Required for API startup; nonblank provider shared secret. Supply the evaluator's specified value through deployment configuration. |
 | ENABLE_EVAL_ACTORS | false; explicitly set true to enable evaluator actor seeding |
 | POSTGRES_PASSWORD | Required by Compose only |
 | CONTAINER_DATABASE_URL | Required for optional Compose app profile |
@@ -54,7 +55,7 @@ The paths below match the brief. The request payloads and response codes are pro
 
 Legal forward transitions are PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED. Customer cancellation is allowed in PLACED or ACCEPTED; the owning restaurant or admin can cancel through READY. Only the owning restaurant accepts and readies, and only the active assigned rider picks up and delivers. Terminal orders cannot transition; cancellation does not alter payment facts or imply refunds. READY inserts the initial `dispatch:<order-id>:0` job and status event in the same transaction. Cancellation fences outstanding jobs and releases any active assignment under the rider/order lock protocol. ETA remains null in status events until tracking implementation.
 
-Send `Authorization: Bearer <jwt>` to the order routes. The server verifies HS256 signatures, issuer, audience and expiry, and checks the persisted actor role before resource authorization. Missing, invalid or expired credentials return 401 with a Bearer challenge. Production payment handling is pending; only database integration fixtures mark paid orders in tests.
+Send `Authorization: Bearer <jwt>` to the order routes. The server verifies HS256 signatures, issuer, audience and expiry, and checks the persisted actor role before resource authorization. Missing, invalid or expired credentials return 401 with a Bearer challenge. A successful signed payment is required before the owning restaurant can change an order to `ACCEPTED`.
 
 ## Authentication and evaluator actor creation
 
@@ -65,6 +66,12 @@ Example request: `{"riders":2,"restaurants":1,"customers":1,"near":{"lat":28.6,"
 The response has exactly `riders` (objects with `id`, `token`, `capacity`), `restaurants` and `customers` (objects with `id`, `token`). Use the returned scoped tokens as Bearer credentials for the corresponding actors. The hook validates integer counts 0–500 per role, total 1–1000, coordinate bounds, and capacity 1–100. It atomically persists actors, rider capacities and fresh initial PostGIS positions at the supplied coordinates. A database-backed fixed-window limit allows 60 requests per minute per connection source IP across API processes. The hook rejects extra fields, including any admin or role override. It returns 429 when limited and `Cache-Control: no-store` on enabled requests. Forwarded IP headers are not trusted by default. Enable the hook only for the intended evaluation/test environment.
 
 For a trusted operator to obtain a test admin token, provision an admin actor using privileged database access (`INSERT INTO actors(role) VALUES ('admin') RETURNING id;`), then run `npm run auth:token -- <actor-id>` with local secret/database configuration. The command reads the actor's persisted role and prints its short-lived token. Treat the token as a credential. It supports existing actors of all four roles and is not exposed as an HTTP endpoint. A public login/enrollment mechanism is unspecified by the evaluator; this operator command and the flagged test hook provide controlled token issuance.
+
+## Task 3 payment webhook
+
+`POST /api/payments/webhook` accepts `application/json` and the evaluator body `{"id":"<provider-event-id>","type":"payment.succeeded","data":{"order_id":"<uuid>","amount":12.50}}`. Send `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`. Sign the exact transmitted bytes. The timestamp window is inclusive ±300 seconds (D7). The HMAC authenticates the provider; a JWT is unnecessary.
+
+Provisional response contract (the brief does not specify response codes or body): 200 `{"status":"ok"}` for a first valid payment, 400 for malformed/forged/stale requests or incorrect amounts, 404 for an unknown order, 409 for valid replay, an already-paid order or an ineligible order, and 500 for an unexpected transaction failure. Amounts accept plain nonnegative decimal numbers or strings within the existing order money range and scale. The raw numeric token is preserved before any floating-point conversion can round it. Only an unpaid `PLACED` order can be paid; payment records the event and paid marker atomically and leaves acceptance to the restaurant. Cancellation preserves existing paid facts; refunds are outside the documented contract.
 
 ## Verification
 
@@ -77,10 +84,12 @@ For a trusted operator to obtain a test admin token, provision an admin actor us
 
 ## Feature status
 
-Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, and HOOK1 evaluator actor seeding are implemented. Rider location ping ingestion, dispatch worker, SSE tracking, payment webhooks and AI support remain pending. Authenticated order contract verification has passed locally; deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, and Task 3 signed payment webhook are implemented and independently reviewed. Rider location ping ingestion, dispatch worker, SSE tracking and AI support remain pending. Authenticated order and payment contract verification has passed locally; deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
 
 Local verification on 22 Dec 2026 after Antigravity's independent PASS verdict: 25 tests passed (15 unit and 10 real PostgreSQL/PostGIS integration), type checking, linting, build, dependency audit, compiled migration and HTTP smoke test passed. [Foundation GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed with a real PostGIS service. Local app container execution remains unverified.
 
 Task 2 independent review: PASS. Antigravity ran all 32 unit tests, type checking and lint; Codex independently reran all 65 tests (32 unit, 33 real PostgreSQL/PostGIS integration including fixture-authenticated HTTP tests), type checking, linting, build, audit and compiled server readiness/OpenAPI/fail-closed smoke checks. All passed, including [Task 2 GitHub Actions run 51059943665](https://github.com/sarthak0065/tomato-live/actions/runs/51059943665) with a real PostGIS service.
 
 M1/HOOK1 independent review: PASS (owner-supplied Antigravity verdict). Local verification rerun: 83/83 tests passed (41 unit and 42 real database integration), type checking, lint, build and audit passed. Compiled server smoke verified required secret, flag default off, real evaluator actor seeding, owner/cross-owner JWT access, operator admin token and OpenAPI security. [M1/HOOK1 GitHub Actions run 51063916452](https://github.com/sarthak0065/tomato-live/actions/runs/51063916452) passed with a real PostGIS service.
+
+Task 3 independent review: PASS (zero findings, owner-supplied verdict). Antigravity passed all 45 unit tests, type checking, lint and build, and inspected the integration tests without running them because `TEST_DATABASE_URL` was unavailable. Codex reran all 110 tests (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build successfully before publication.

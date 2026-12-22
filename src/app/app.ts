@@ -5,6 +5,7 @@ import { ApiError, installErrorHandling } from './errors.js';
 import { loggerOptions } from './logger.js';
 import { registerOrderRoutes, type OrderRouteOptions } from '../orders/routes.js';
 import { registerEvalRoutes, type EvalRouteOptions } from '../eval/routes.js';
+import { registerPaymentRoutes, type PaymentRouteOptions } from '../payments/routes.js';
 
 interface AppOptions {
   readiness: () => Promise<boolean>;
@@ -12,6 +13,7 @@ interface AppOptions {
   logStream?: Writable;
   orders?: OrderRouteOptions;
   evalActors?: EvalRouteOptions;
+  payments?: PaymentRouteOptions;
 }
 
 const statusResponse = (status: string) => ({
@@ -44,6 +46,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
     });
     if (options.orders) registerOrderRoutes(routes, options.orders);
     if (options.evalActors) registerEvalRoutes(routes, options.evalActors);
+    if (options.payments) routes.register(registerPaymentRoutes, options.payments);
     routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
   });
   return app;
