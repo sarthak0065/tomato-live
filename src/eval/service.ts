@@ -45,6 +45,7 @@ export class EvalActorService {
       const riderIds = await insertActors(client, 'rider', data.riders);
       const restaurantIds = await insertActors(client, 'restaurant', data.restaurants);
       const customerIds = await insertActors(client, 'customer', data.customers);
+      await client.query('UPDATE actors SET pickup_position=ST_SetSRID(ST_MakePoint($2,$3),4326)::geography WHERE id=ANY($1::uuid[])', [restaurantIds, data.near.lng, data.near.lat]);
       await client.query('INSERT INTO riders(actor_id,capacity) SELECT unnest($1::uuid[]),$2', [riderIds, data.rider_capacity]);
       await client.query(`
         INSERT INTO rider_positions(rider_id,position,last_seen)

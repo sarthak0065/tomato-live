@@ -28,6 +28,7 @@ For the optional containerized app, fill `CONTAINER_DATABASE_URL` with the same 
 | JWT_TTL_SECONDS | 3600; allowed range 60–86400 |
 | PAYMENT_WEBHOOK_SECRET | Required for API startup; nonblank provider shared secret. Supply the evaluator's specified value through deployment configuration. |
 | ENABLE_EVAL_ACTORS | false; explicitly set true to enable evaluator actor seeding |
+| DISPATCH_RADIUS_METERS | 5000; configurable positive integer radius (provisional D4) |
 | POSTGRES_PASSWORD | Required by Compose only |
 | CONTAINER_DATABASE_URL | Required for optional Compose app profile |
 
@@ -81,6 +82,14 @@ A valid ping returns 200 `{"status":"ok"}`; stale/equal supplied ordering metada
 
 The current point is `geography(Point,4326)` in longitude/latitude order. The database clock timestamps accepted pings under the rider lock. The internal nearest-rider query uses `ST_DWithin`, exact distance in meters, a 60-second strict freshness cutoff, assignment-derived free capacity and stable rider-ID ordering. Candidate selection remains advisory until Task 5 rechecks under locks. Each accepted ping updates active orders' tracking sequences and appends location events in the same transaction. Actual dispatch and SSE/ETA delivery remain future tasks.
 
+## Task 5 durable dispatch
+
+The server starts an asynchronous worker polling persisted due jobs with `SKIP LOCKED`, fenced 30-second claims and 1–30 second exponential retry. READY atomically enqueues work. Offers expire after 30 seconds of database time and schedule the next rider; exhausted rounds retry with a new persisted round. Multiple workers can run against the same database. On shutdown the worker finishes its in-flight operation; expired leases are reclaimable after restart.
+
+Dispatch chooses nearby fresh riders with free capacity by spheroidal distance and rider ID; a candidate is rechecked after its rider and order locks and the job fence. The evaluator `near` coordinate seeds each restaurant's pickup geography with the existing HOOK1 request. For a restaurant created by the operator, set `actors.pickup_position` to a WGS84 geography point; an unlocated restaurant's READY orders keep retrying. The initial radius is 5000 m, configurable; the competition does not specify origin or radius. The migration adds nullable pickup position and dispatch-round fields without altering the published order/actor API.
+
+Authenticated riders use `GET /api/riders/:id/offers` (exact response `{"offers":[{"offer_id":"<uuid>","order_id":"<uuid>"}]}`), then `POST /api/riders/:id/offers/:offerId/accept`. Only pending unexpired offers appear. A successful or repeated accepted offer returns provisional 200 `{"status":"ok"}`; expired or unavailable offers return 409, wrong role 403, non-owned/missing resources 404 and unauthorized 401. Acceptance locks rider then order and offer, checks actual expiry and capacity, inserts the assignment and its tracking event atomically, and closes outstanding jobs. An offer does not reserve capacity. Failed attempts keep the order eligible for further dispatch; successful assignment leaves it READY for the existing pickup transition.
+
 ## Verification
 
 - `npm run test:unit` runs the Fastify, configuration and order state-machine tests.
@@ -93,7 +102,7 @@ The current point is `geography(Point,4326)` in longitude/latitude order. The da
 
 ## Feature status
 
-Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, and Task 4 rider location ingestion, persistence, nearest-rider eligibility and transactional location events are implemented and independently reviewed. Dispatch worker, SSE tracking and AI support remain pending. Deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, and Task 5 durable dispatch and rider assignment are implemented and independently reviewed. SSE tracking and AI support remain pending. Deployed evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
 
 Local verification on 22 Dec 2026 after Antigravity's independent PASS verdict: 25 tests passed (15 unit and 10 real PostgreSQL/PostGIS integration), type checking, linting, build, dependency audit, compiled migration and HTTP smoke test passed. [Foundation GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed with a real PostGIS service. Local app container execution remains unverified.
 
@@ -104,3 +113,5 @@ M1/HOOK1 independent review: PASS (owner-supplied Antigravity verdict). Local ve
 Task 3 independent review: PASS (zero findings, owner-supplied verdict). Antigravity passed all 45 unit tests, type checking, lint and build, and inspected the integration tests without running them because `TEST_DATABASE_URL` was unavailable. Codex reran all 110 tests (45 unit, 65 real PostgreSQL/PostGIS integration), type checking, lint and build successfully before publication.
 
 Task 4 independent review: PASS (zero findings, owner-supplied verdict). Antigravity independently verified code, all 45 unit tests, type checking, lint and build. It could not execute integration tests because `TEST_DATABASE_URL` was unavailable. Codex reran all 143 tests (45 unit, 98 real PostgreSQL/PostGIS integration), type checking, lint and build successfully before publication. The 100-rider local workload accepted all 2,400 pings in 120.0 seconds on both measured runs. Initial p95 latency was 72.7 ms, max 128.4 ms; post-review p95 was 87.2 ms, max 134.4 ms. Geography-index query execution was 8.599 ms initially and 11.663 ms on the post-review run. These local in-process HTTP measurements do not establish deployed performance; live verification remains pending.
+
+Task 5 independent review: PASS (zero findings, owner-supplied verdict). Antigravity passed 45 unit tests, type checking, lint and build but could not execute integration tests without `TEST_DATABASE_URL`. Codex reran 155/155 tests (45 unit, 110 real PostgreSQL/PostGIS integration), type checking, lint and build before publication. Migration 002 passed on fresh and Task 4 upgrade databases with existing order/job/rider data preserved and idempotent reruns. Both local four-worker workloads assigned all 300 orders to 100 moving riders over 120.0 seconds, with initial p95 1103.5 ms and max 1580.0 ms; post-review p95 1013.9 ms and max 1322.0 ms. Repeated invariant observations found zero double assignments or capacity violations. These local measurements do not establish deployed performance; live verification remains pending.

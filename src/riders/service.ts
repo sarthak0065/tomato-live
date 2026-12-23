@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { ApiError } from '../app/errors.js';
 import { parseInput } from '../app/validation.js';
@@ -23,7 +23,7 @@ ORDER BY distance_m,r.actor_id`;
 interface RiderCandidate { rider_id: string; distance_m: number }
 
 // Candidate lookup is advisory. Task 5 must lock and recheck availability before assigning.
-export async function findNearestAvailableRiders(pool: Pool, near: Coordinates, radiusMeters: number): Promise<RiderCandidate[]> {
+export async function findNearestAvailableRiders(pool: Pool | PoolClient, near: Coordinates, radiusMeters: number): Promise<RiderCandidate[]> {
   const { lat, lng } = parseInput(coordinatesSchema, near);
   const radius = parseInput(z.number().nonnegative(), radiusMeters);
   return (await pool.query<RiderCandidate>(nearestAvailableRidersSql, [lng, lat, radius])).rows;

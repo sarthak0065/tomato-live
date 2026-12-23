@@ -10,7 +10,7 @@ export interface TrackingOrder {
 
 // The caller holds the order lock and has reserved its next sequence in the same transaction.
 export async function appendTrackingEvent(
-  client: PoolClient, order: TrackingOrder, eventType: 'status' | 'location',
+  client: PoolClient, order: TrackingOrder, eventType: 'status' | 'location' | 'assignment',
   riderId: string | null = null, location: Coordinates | null = null,
 ): Promise<void> {
   const payload = { order_id: order.id, status: order.status, rider_id: riderId, location, eta_seconds: null };

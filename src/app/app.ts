@@ -7,6 +7,7 @@ import { registerOrderRoutes, type OrderRouteOptions } from '../orders/routes.js
 import { registerEvalRoutes, type EvalRouteOptions } from '../eval/routes.js';
 import { registerPaymentRoutes, type PaymentRouteOptions } from '../payments/routes.js';
 import { registerRiderLocationRoutes, type RiderLocationRouteOptions } from '../riders/routes.js';
+import { registerDispatchRoutes, type DispatchRouteOptions } from '../dispatch/routes.js';
 
 interface AppOptions {
   readiness: () => Promise<boolean>;
@@ -16,6 +17,7 @@ interface AppOptions {
   evalActors?: EvalRouteOptions;
   payments?: PaymentRouteOptions;
   riderLocations?: RiderLocationRouteOptions;
+  dispatch?: DispatchRouteOptions;
 }
 
 const statusResponse = (status: string) => ({
@@ -50,6 +52,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
     if (options.evalActors) registerEvalRoutes(routes, options.evalActors);
     if (options.payments) routes.register(registerPaymentRoutes, options.payments);
     if (options.riderLocations) registerRiderLocationRoutes(routes, options.riderLocations);
+    if (options.dispatch) registerDispatchRoutes(routes, options.dispatch);
     routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
   });
   return app;

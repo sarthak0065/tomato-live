@@ -64,6 +64,18 @@ Task 3 adds 27 tests (4 unit, 23 real PostgreSQL/PostGIS integration). Initial 2
 
 Task 4 adds 33 real PostgreSQL/PostGIS integration tests. Initial 31 cases failed before the route existed; nearest lookup separately failed before implementation. Antigravity independently reviewed code and reported PASS (zero findings); its 45/45 unit tests, type checking, lint and build passed. It could not execute integration tests without `TEST_DATABASE_URL`. Codex reran 143/143 tests (45 unit, 98 real PostgreSQL/PostGIS integration), type checking, lint, build and diff check after review; all passed. Post-review local workload accepted 2,400/2,400 pings in 120.0 s; p95 87.2 ms, max 134.4 ms, all 100 final rows fresh at sequence 23. `EXPLAIN ANALYZE` again used `rider_positions_geography_idx`, with 100 candidates, 11.663 ms execution and 1.880 ms planning. Assignment counting scanned the small fixture table. These measurements describe local in-process testing; deployed evaluator verification remains pending.
 
+## Task 5 durable dispatch verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| API4, HOOK2, M4 | Exact pending-offer response, real JWT missing/cross-rider rejection, acceptance and replay, current status and event payload. | Passed locally |
+| O2, M4, D3–D4 | `SKIP LOCKED` verified while job row held, expired lease reclaimed with a new fence and old owner fenced; retry after constraint-induced expiry insert failure, restarted worker processes persisted job, expiry job selects next rider and stale expiry cannot undo acceptance. | Passed locally |
+| M4, G1, D4 | Nearest fresh rider in radius, capacity exhaustion, no candidates requeued and fresh rider reactivation, two acceptances visibly wait on one rider lock; real location mutation under competing rider lock; late acceptance rejected after lock wait; candidate goes stale waiting for job lock and is rejected; cancellation fences work. | Passed locally |
+| M4, M5, D4 | One assignment event and cursor, rejected duplicate effects, real constraint-induced assignment-event failure rolls back assignment and permits retry. | Passed locally |
+| O1, O2, M4, G1 | Four-worker local workload: 100 riders move every five seconds, 300 READY orders over 120.0 seconds, 300 assignments and completed deliveries, p95 1103.5 ms and max 1580.0 ms from READY event to assignment. Repeated observations before release found zero double assignment/capacity violations. | Passed locally |
+
+Task 5 adds 12 real DB integration tests. Initial HOOK2 and later freshness regression observed red before relevant fixes. Antigravity reported PASS with zero findings, 45 unit tests and type checking/lint/build passing; unable to execute integration tests without `TEST_DATABASE_URL`. Codex independently reran 155/155 tests (45 unit, 110 real DB integration), type checking, lint, build and diff check after review; all passed. Post-review local M4 workload assigned 300/300 orders with four workers and 100 moving riders in 120.0 s (p95 1013.9 ms, max 1322.0 ms), zero observed double assignments or capacity violations. Concurrent M3 workload accepted all 2400 pings (p95 422.4 ms, max 593.9 ms); index query 22.185 ms. Migration 002 verified on a fresh database and a reconstructed Task 4 database with existing paid READY order, queued job and rider location preserved. Both passed readiness and idempotent migration rerun; temporary databases removed. Deployed evaluator verification remains pending.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |

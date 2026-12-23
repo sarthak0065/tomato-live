@@ -11,6 +11,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   ENABLE_EVAL_ACTORS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   DB_POOL_MAX: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(10),
+  DISPATCH_RADIUS_METERS: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive()).default(5000),
 });
 
 export class ConfigError extends Error {
@@ -35,6 +36,7 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     logLevel: value.LOG_LEVEL,
     enableEvalActors: value.ENABLE_EVAL_ACTORS,
     dbPoolMax: value.DB_POOL_MAX,
+    dispatchRadiusMeters: value.DISPATCH_RADIUS_METERS,
   };
 }
 

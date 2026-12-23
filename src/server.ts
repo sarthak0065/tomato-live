@@ -7,6 +7,8 @@ import { JwtService } from './auth/jwt.js';
 import { createAuthenticationResolver } from './auth/actors.js';
 import { EvalActorService } from './eval/service.js';
 import { readPaymentSecret } from './payments/config.js';
+import { DispatchService } from './dispatch/service.js';
+import { startDispatchWorker } from './dispatch/worker.js';
 
 async function main() {
   const config = readConfig();
@@ -22,7 +24,11 @@ async function main() {
     evalActors: { service: new EvalActorService(pool, jwt), enabled: config.enableEvalActors },
     payments: { pool, secret: paymentSecret },
     riderLocations: { pool, authenticate },
+    dispatch: { pool, authenticate, radiusMeters: config.dispatchRadiusMeters },
   });
+  const worker = startDispatchWorker(new DispatchService(pool, config.dispatchRadiusMeters, (job) => {
+    app.log.warn({ code: 'DISPATCH_RETRY', job_id: job.id, attempts: job.attempts }, 'Dispatch job failed; retry scheduled');
+  }), () => app.log.error({ code: 'DISPATCH_WORKER_ERROR' }, 'Dispatch worker operation failed'));
   let shuttingDown = false;
   const shutdown = async () => {
     if (shuttingDown) return;
@@ -30,6 +36,7 @@ async function main() {
     try {
       await app.close();
     } finally {
+      await worker.stop();
       await pool.end();
     }
   };

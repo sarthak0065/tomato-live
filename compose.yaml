@@ -27,6 +27,7 @@ services:
       PORT: "3000"
       LOG_LEVEL: info
       ENABLE_EVAL_ACTORS: ${ENABLE_EVAL_ACTORS:-false}
+      DISPATCH_RADIUS_METERS: ${DISPATCH_RADIUS_METERS:-5000}
     command: ["sh", "-c", "node dist/db/migrate-cli.js && node dist/server.js"]
     ports:
       - "127.0.0.1:3000:3000"
