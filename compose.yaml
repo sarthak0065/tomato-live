@@ -28,6 +28,11 @@ services:
       LOG_LEVEL: info
       ENABLE_EVAL_ACTORS: ${ENABLE_EVAL_ACTORS:-false}
       DISPATCH_RADIUS_METERS: ${DISPATCH_RADIUS_METERS:-5000}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-10000}
+      LLM_MAX_CONCURRENT: ${LLM_MAX_CONCURRENT:-4}
     command: ["sh", "-c", "node dist/db/migrate-cli.js && node dist/server.js"]
     ports:
       - "127.0.0.1:3000:3000"

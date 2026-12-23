@@ -9,11 +9,14 @@ import { EvalActorService } from './eval/service.js';
 import { readPaymentSecret } from './payments/config.js';
 import { DispatchService } from './dispatch/service.js';
 import { startDispatchWorker } from './dispatch/worker.js';
+import { readSupportConfig } from './support/config.js';
+import { ChatCompletionProvider } from './support/provider.js';
 
 async function main() {
   const config = readConfig();
   const jwt = new JwtService(readAuthConfig());
   const paymentSecret = readPaymentSecret();
+  const supportConfig = readSupportConfig();
   const pool = createPool(config.databaseUrl, config.dbPoolMax, () => {
     app.log.error({ code: 'DATABASE_CONNECTION_ERROR' }, 'Idle database connection failed');
   });
@@ -26,6 +29,8 @@ async function main() {
     riderLocations: { pool, authenticate },
     dispatch: { pool, authenticate, radiusMeters: config.dispatchRadiusMeters },
     tracking: { pool, authenticate },
+    support: { pool, authenticate, provider: supportConfig ? new ChatCompletionProvider(supportConfig) : undefined,
+      timeoutMs: supportConfig?.timeoutMs ?? 10000, maxConcurrent: supportConfig?.maxConcurrent ?? 4 },
   });
   const worker = startDispatchWorker(new DispatchService(pool, config.dispatchRadiusMeters, (job) => {
     app.log.warn({ code: 'DISPATCH_RETRY', job_id: job.id, attempts: job.attempts }, 'Dispatch job failed; retry scheduled');

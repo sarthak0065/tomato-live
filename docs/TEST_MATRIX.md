@@ -88,6 +88,19 @@ Task 5 adds 12 real DB integration tests. Initial HOOK2 and later freshness regr
 
 Task 6 adds 12 tests (2 unit, 10 real PostgreSQL/PostGIS HTTP integration). Antigravity reported independent PASS with zero findings and passed 47 unit tests, type checking, lint and build; integration tests could not run without `TEST_DATABASE_URL`. Codex reran the full 167/167 suite (47 unit, 120 real integration), type checking, lint, build and diff check; all passed. Post-review SSE local workload: 100 streams, 1,000/1,000 ordered deliveries in 5.5 s, p95 558.5 ms, max 568.8 ms write-start-to-read, peak pool 16 total/checked-out and 84 waiting, cleanup zero checked-out/waiting; no observed loss or duplication. Existing auth, payment, location, order and dispatch behavior verified including the 120-second M3 and M4 workloads. The original brief requires updating and sensible ETA but does not specify tracking load count, customer delivery coordinates or explicit post-pickup ETA. D5 provides pickup ETA; post-pickup ETA compatibility and deployed evaluator verification remain pending.
 
+## Task 7 grounded AI support verification
+
+| Requirement / decision | Actual evidence | Result |
+| --- | --- | --- |
+| API7, M1, M7, D8 | Authenticated API and existing order-reader scope for customer, restaurant, admin and active rider; unknown/cross-customer and revoked rider scope denied before further data disclosure. No provider calls for initial unauthorized queries. OpenAPI required fields and Bearer security verified. | Passed locally |
+| M7, D8, D5 | Deterministic model doubles requested both tools and selected a valid focus; sequential calls and same persisted snapshot, real status/payment, rider coordinates, fresh pickup ETA and stale/null fallback. Delay precedence tested for unpaid, restaurant pending, awaiting rider, offline, unknown, terminal. | Passed locally with provider doubles |
+| M7, D8 | Cross-order tool, SQL or mutation tool, duplicate/missing tools, malformed output and injected false status/secret refused; unsupported focus produces safe read-only response. Unauthorized model output cannot modify response facts. | Passed locally with provider doubles |
+| API7, D8 | Strict input validation for empty/malformed/extra/oversized question; missing config and provider failure 503, deadline/real client cancellation, concurrent cap and slot release. | Passed locally |
+| M7, D8 | Local HTTP provider double verified exact API path, auth and tools, response size limit, invalid JSON, 429/500/401 failure mapping, timeout and refusal to redirect. | Passed locally with provider doubles |
+| M7, D8 | Actual live model/tool execution | Blocked: all three required `LLM_*` settings absent; no live call performed |
+
+Task 7 adds 28 tests (13 unit/provider protocol, 15 real PostgreSQL integration). Initial full suite 195/195 (60 unit, 135 integration), type checking, lint, build and diff check passed. Antigravity independently reported PASS (zero findings, 60 unit tests and static/build checks; no real DB or live model execution). After restoring the unavailable test database on native Windows PostgreSQL 15.20/PostGIS 3.5.3, Codex reran 195/195 tests (60 unit, 135 real integration) and static/build/diff checks successfully, including the M3, M4 and M5 workload regressions. Provider calls remain deterministic doubles in tests; live provider/evaluator verification and D5 delivery-leg ETA remain pending.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |
