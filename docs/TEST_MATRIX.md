@@ -101,6 +101,18 @@ Task 6 adds 12 tests (2 unit, 10 real PostgreSQL/PostGIS HTTP integration). Anti
 
 Task 7 adds 28 tests (13 unit/provider protocol, 15 real PostgreSQL integration). Initial full suite 195/195 (60 unit, 135 integration), type checking, lint, build and diff check passed. Antigravity independently reported PASS (zero findings, 60 unit tests and static/build checks; no real DB or live model execution). After restoring the unavailable test database on native Windows PostgreSQL 15.20/PostGIS 3.5.3, Codex reran 195/195 tests (60 unit, 135 real integration) and static/build/diff checks successfully, including the M3, M4 and M5 workload regressions. Provider calls remain deterministic doubles in tests; live provider/evaluator verification and D5 delivery-leg ETA remain pending.
 
+## Task 8 simulator and release verification
+
+| Requirement | Test / evidence | Current outcome |
+| --- | --- | --- |
+| G2, O2 | `tests/unit/simulator.test.ts`: competition defaults, invalid config, seeded movement, SSE frame parsing. | 4/4 passed after red run. |
+| G2, M1–M6, API1–API6, HOOK1–3 | `tests/integration/simulator.test.ts`: real HTTP simulator, worker, payments, offers, movement, ordered tracking and replay; API and database persistence after server restart. | Passed with native Windows PostgreSQL 15.20/PostGIS 3.5.3. |
+| G2 | `npm run simulate` with 200 orders, 100 moving riders; report observed outcomes and latency. | Compiled local production API: 200/200 delivered, 2,401 accepted pings, zero observed double assignments/capacity violations; p95 499.0 ms/max 1,296.2 ms, 120.006 s. Sample tracking/replay verified. Read-only DB counts/invariants preserved after abrupt process restart. |
+| M7, API7 | `SIMULATOR_CHECK_AI=true` exercises two support questions with a legitimate configured provider. | No provider configuration; blocked. |
+| All mandatory IDs, SUB4–SUB6, O2 | [Evaluator audit](EVALUATOR_AUDIT.md), Docker, HTTPS, proxy, migrations, persistent DB, actual deployed hooks and official evaluator. | Native compiled fresh migrations and idempotent rerun, HTTP hooks and restart passed. CI Docker smoke step added and YAML/Bash syntax checked; execution is tracked in GitHub Actions for the reviewed Task 8 commit. Live checks pending. |
+
+The original full suite attempt passed 64 unit tests but the 136 integrations could not start because the WSL PostgreSQL instance was unavailable. After native DB restoration, targeted simulator tests passed 5/5 and Task 7 195/195. Fresh full Task 8 suite passed 200/200 (64 unit, 136 real integrations), with type checking, lint, build, YAML/Bash syntax and diff checks passing. M3, M4 and M5 regressions passed, including 300/300 assignments with zero observed violations and 1,000/1,000 ordered SSE deliveries. G2 local measurements are described above. Antigravity independently reported PASS WITH MINOR FINDINGS (zero code findings of every severity) and verified 200/200 tests, including 136 real integrations. Codex then independently reran all 200 tests against verified native Windows PostgreSQL 15.20/PostGIS 3.5.3 with successful type checking, lint, build and diff checks. Public deployment, live provider and official evaluator verification remain pending.
+
 | ID | Planned test/evidence | Level | Live |
 | --- | --- | --- | --- |
 | O1 | `dispatch_nearest_free_within_seconds`, `order_one_rider_only`, `rider_capacity_never_exceeded`, `tracking_eta_updates` | Integration/load | Yes |

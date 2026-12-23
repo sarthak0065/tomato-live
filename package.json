@@ -14,6 +14,7 @@
     "test": "node --env-file-if-exists=.env.test.local node_modules/vitest/vitest.mjs run",
     "test:unit": "vitest run tests/unit",
     "test:integration": "node --env-file-if-exists=.env.test.local node_modules/vitest/vitest.mjs run tests/integration",
+    "simulate": "node --env-file-if-exists=.env --import tsx scripts/simulator.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "auth:token": "node --env-file-if-exists=.env --import tsx src/auth/token-cli.ts"

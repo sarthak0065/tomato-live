@@ -6,6 +6,8 @@ A backend engineering competition project for order dispatch and live tracking. 
 
 Requires Node.js 22.13+ and npm. Docker Compose is recommended for the local database; an existing PostgreSQL 15+ server with PostGIS installed also works.
 
+Native Windows PostgreSQL 15.20 with PostGIS 3.5.3 is verified for local development and all integration tests. WSL is no longer required. If using a native database, start that instance in step 3 instead of Compose, and configure your private connection URLs for its local port.
+
 1. Run `npm ci`.
 2. Copy `.env.example` to `.env` and fill in the database connection URL, a unique local PostgreSQL password, `JWT_SECRET`, and `PAYMENT_WEBHOOK_SECRET` (the provider's shared secret). Generate unique local test secrets with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Never commit the filled file or the secrets. The database service defaults to database name `tomato_live` and user `tomato`; use `127.0.0.1:5432` for its host and port. URL-encode the password when constructing a connection URL.
 3. Run `docker compose up -d db` and wait until the service is healthy.
@@ -111,6 +113,34 @@ Reason precedence is `NONE` for terminal orders, `AWAITING_PAYMENT` for unpaid o
 
 If provider configuration is missing or invalid, the request times out, capacity is saturated or the provider fails/rate-limits, the endpoint returns a clear 503. Invalid provider output, unsupported/cross-order tool requests or missing required tool calls return 502. No simulated AI success or arbitrary provider text is returned. A per-process cap of four active requests and ten-second deadline apply by default, with at most three model turns, two unique tool calls, 256 completion tokens per turn and a 64 KiB response limit. Logs omit request prompts, tool payloads and credentials.
 
+## Simulator and end-to-end checks (Task 8)
+
+Run against an isolated local or explicitly authorized evaluation environment. The simulator creates persistent synthetic actors and orders through HTTP and does not clean up by mutating the database. Enable `ENABLE_EVAL_ACTORS=true` on the target and provide the matching `PAYMENT_WEBHOOK_SECRET` through your ignored `.env` or process environment. Start the database, migrate and start the API and worker using the setup above.
+
+```powershell
+npm run simulate
+```
+
+Defaults exercise the G2 requirement of 200 orders and 100 moving riders, with order submissions spread over 120 seconds and pings approximately every five seconds. The script uses the evaluator actor hook, Bearer tokens, idempotent order creation, signed payment and replay rejection, legal transitions, rider offer lookup/acceptance, a sampled SSE snapshot, assignment/location/ETA events and reconnect replay. It reports delivered and assigned counts, observed duplicate/capacity violations, pings and local READY-to-accept latency. A failed check returns a nonzero exit with progress counts. This script is distinct from the M4 300-order/100-rider benchmark and does not establish database-wide invariant evidence by itself.
+
+| Simulator environment | Default |
+| --- | --- |
+| `SIMULATOR_URL` | `http://127.0.0.1:3000` (HTTPS required for non-loopback targets) |
+| `SIMULATOR_RIDERS` / `SIMULATOR_ORDERS` | 100 / 200 |
+| `SIMULATOR_DURATION_MS` | 120000 |
+| `SIMULATOR_PING_MS` | 5000 |
+| `SIMULATOR_TIMEOUT_MS` | 240000 |
+| `SIMULATOR_SEED` | 42 (movement geometry; IDs and signing timestamps remain unique/current) |
+| `SIMULATOR_CHECK_AI` | false; set true only with a configured legitimate tool-capable provider to ask both support questions on one order |
+
+For a short isolated smoke test on PowerShell, set `$env:SIMULATOR_RIDERS='4'`, `$env:SIMULATOR_ORDERS='6'`, `$env:SIMULATOR_DURATION_MS='3000'`, then run `npm run simulate`. Clear the overrides before the full G2 run. AI endpoint success is only live-provider evidence if the server is actually configured with a legitimate provider; missing configuration and provider errors fail the enabled check.
+
+## Deployment instructions and release status
+
+Use a continuously running Node 22 container or equivalent runtime with a persistent PostgreSQL 15+/PostGIS database. A static-site-only or sleeping runtime cannot reliably keep the dispatch worker active. Build with `docker build -t tomato-live .`. Configure the production environment with `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT`, `DATABASE_URL`, `JWT_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `ENABLE_EVAL_ACTORS=true` for evaluation, and the three LLM provider settings. Set `DB_POOL_MAX` within the database connection budget across processes. Use the hosting platform's secret settings and the evaluator's specified webhook secret rather than putting values in Docker commands or source control.
+
+Run the migration command `node dist/db/migrate-cli.js` against the target database using the built image before starting `node dist/server.js`. Use persistent DB storage, a TLS-enabled public URL and an SSE-compatible proxy with buffering disabled and idle timeout longer than the heartbeat interval. Verify `/health`, `/ready`, `/docs`, the simulator, process restart with the same DB and streaming replay via public HTTPS. Keep the service available through the displayed 31 Jan deadline. See [the evaluator/release audit](docs/EVALUATOR_AUDIT.md) for all checks and remaining assumptions. The local compiled runtime, fresh migrations, G2 HTTP run and restart checks passed. Production-image CI smoke verification is tracked in GitHub Actions; local Docker is unavailable. Hosting, live HTTPS, provider credentials and official evaluator verification remain pending. No live URL is available.
+
 ## Verification
 
 - `npm run test:unit` runs the Fastify, configuration and order state-machine tests.
@@ -140,3 +170,9 @@ Task 5 independent review: PASS (zero findings, owner-supplied verdict). Antigra
 Task 6 independent review: PASS (zero findings, owner-supplied verdict). Antigravity passed 47 unit tests, type checking, lint and build but could not run integration tests without `TEST_DATABASE_URL`. Codex reran 167/167 tests (47 unit, 120 real PostgreSQL/PostGIS integration), type checking, lint and build before publication. Both local 100-stream HTTP workloads delivered 1,000/1,000 location events in order over 5.5 s. Initial p95 554.2 ms, max 561.7 ms; post-review p95 558.5 ms, max 568.8 ms write-start-to-read. Peak pool usage was 16 connections and no connections remained checked out or waiting after cleanup. Separate-process delivery and replay/poll boundary passed. The brief requires a sensible updating ETA but does not explicitly define post-pickup estimation or destination coordinates. Pickup ETA is implemented; delivery-leg estimation and deployed evaluator verification remain unresolved.
 
 Task 7 initial local verification: 195/195 tests passed (60 unit, 135 real PostgreSQL/PostGIS integration), type checking, lint and build passed. Antigravity independently reported PASS with zero findings and 60 unit tests, type checking, lint and build passing; its DB integration and live provider execution were unavailable. The original post-review rerun was blocked by the unavailable WSL database. Following restoration with native Windows PostgreSQL 15.20/PostGIS 3.5.3, Codex reran all 195 tests successfully (60 unit, 135 integration), plus type checking, lint, build and diff check. Provider tests use deterministic application and HTTP doubles. No configured live LLM credentials; live provider and D5 post-pickup ETA coverage remain unresolved. Prior Task 6 commit and CI success were reconfirmed before Task 7 publication.
+
+Task 7 published as `7751387`. [CI run 51314058400](https://github.com/sarthak0065/tomato-live/actions/runs/51314058400) passed. Task 8 simulator unit and isolated real HTTP integration/restart tests passed (5/5). Local compiled G2 workload on Windows Node 22.24.0, PostgreSQL 15.20/PostGIS 3.5.3 (pool max 10): 200/200 orders created, assigned and delivered, 100 moving riders, 2,401 accepted pings, zero observed duplicate assignment/capacity violations, p95 READY-to-accept 499.0 ms, max 1,296.2 ms, elapsed 120.006 s. Sample SSE ordering/replay verified. Fresh database migrations applied and reran, and the compiled API restarted after abrupt process termination with all persisted counts unchanged. AI check skipped because provider credentials are unavailable. These measurements are local and do not establish deployed performance. Antigravity independently reported PASS WITH MINOR FINDINGS with zero code findings at all severities and verified all 200 tests. Docker smoke execution is tracked in GitHub Actions; live LLM, public HTTPS and official evaluator verification remain pending.
+
+Task 8 full local suite: 200/200 tests passed (64 unit, 136 real PostgreSQL/PostGIS integrations), type checking, lint, build, YAML/Bash syntax and diff checks passed. Separate evaluator-shaped M4 workload assigned 300/300 orders to 100 moving riders in 120.0 s, p95 856.5 ms/max 1,334.6 ms, zero observed duplicate assignment/capacity violations. M3 accepted 2,400/2,400 pings over 120.0 s, p95 61.2 ms/max 309.1 ms. M5 delivered 1,000/1,000 ordered events over 100 streams in 5.4 s, p95 522.1 ms/max 530.0 ms, zero observed loss/duplicates and no checked-out/waiting connections after cleanup.
+
+After independent review, Codex reran 200/200 tests (64 unit, 136 real DB integrations) against native Windows PostgreSQL 15.20/PostGIS 3.5.3 and passed type checking, lint, build and diff checks. The fresh M4 run assigned 300/300 without observed double assignment/capacity violations; M3 accepted 2,400/2,400 pings; M5 received 1,000/1,000 ordered deliveries. Public deployment, live LLM and official evaluator verification remain pending.

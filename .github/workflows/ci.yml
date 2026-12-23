@@ -37,3 +37,35 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Verify production container and HTTP simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -t tomato-live:ci .
+          docker exec '${{ job.services.postgres.id }}' createdb -U tomato tomato_live_release_test
+          export DATABASE_URL=$(node -e 'const u = new URL(process.env.TEST_DATABASE_URL); u.pathname = "/tomato_live_release_test"; process.stdout.write(u.href)')
+          export JWT_SECRET=$(openssl rand -hex 32)
+          export PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)
+          echo "::add-mask::$DATABASE_URL"
+          echo "::add-mask::$JWT_SECRET"
+          echo "::add-mask::$PAYMENT_WEBHOOK_SECRET"
+          docker run --rm --network host --env DATABASE_URL tomato-live:ci node dist/db/migrate-cli.js
+          docker run --rm --network host --env DATABASE_URL tomato-live:ci node dist/db/migrate-cli.js
+          docker run -d --network host --name tomato-live-ci --env DATABASE_URL --env JWT_SECRET \
+            --env PAYMENT_WEBHOOK_SECRET --env ENABLE_EVAL_ACTORS=true --env HOST=127.0.0.1 \
+            --env PORT=3001 --env LOG_LEVEL=warn tomato-live:ci
+          trap 'docker rm -f tomato-live-ci >/dev/null 2>&1 || true' EXIT
+          wait_ready() {
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent --max-time 2 http://127.0.0.1:3001/ready; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          wait_ready
+          SIMULATOR_URL=http://127.0.0.1:3001 SIMULATOR_RIDERS=4 SIMULATOR_ORDERS=6 \
+            SIMULATOR_DURATION_MS=3000 SIMULATOR_PING_MS=1000 SIMULATOR_TIMEOUT_MS=45000 npm run simulate
+          docker stop --time 20 tomato-live-ci
+          test "$(docker inspect --format '{{.State.ExitCode}}' tomato-live-ci)" = 0
+          docker start tomato-live-ci
+          wait_ready
