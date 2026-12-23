@@ -121,7 +121,7 @@ describe('durable dispatch and acceptance', () => {
       for (let i=0;i<2;i++) expect((await appInstance.inject({method:'POST',url,headers:{authorization:`Bearer ${nearRider!.token}`}})).statusCode).toBe(200);
     } finally { await appInstance.close(); }
     expect((await pool.query('SELECT rider_id FROM assignments WHERE order_id=$1 AND active',[id])).rows).toEqual([{rider_id:nearRider!.id}]);
-    expect((await pool.query("SELECT payload,sequence::int FROM tracking_events WHERE order_id=$1 AND event_type='assignment'",[id])).rows).toEqual([{sequence:4,payload:{order_id:id,status:'READY',rider_id:nearRider!.id,location:near,eta_seconds:null}}]);
+    expect((await pool.query("SELECT payload,sequence::int FROM tracking_events WHERE order_id=$1 AND event_type='assignment'",[id])).rows).toEqual([{sequence:4,payload:{order_id:id,status:'READY',rider_id:nearRider!.id,location:near,eta_seconds:0}}]);
     expect((await pool.query("SELECT 1 FROM dispatch_jobs WHERE order_id=$1 AND state IN ('QUEUED','RUNNING')",[id])).rowCount).toBe(0);
     await checkSafe();
   });

@@ -25,6 +25,7 @@ async function main() {
     payments: { pool, secret: paymentSecret },
     riderLocations: { pool, authenticate },
     dispatch: { pool, authenticate, radiusMeters: config.dispatchRadiusMeters },
+    tracking: { pool, authenticate },
   });
   const worker = startDispatchWorker(new DispatchService(pool, config.dispatchRadiusMeters, (job) => {
     app.log.warn({ code: 'DISPATCH_RETRY', job_id: job.id, attempts: job.attempts }, 'Dispatch job failed; retry scheduled');

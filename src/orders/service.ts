@@ -4,6 +4,7 @@ import { ApiError } from '../app/errors.js';
 import { createOrderSchema, idSchema, keySchema, parseInput, principalSchema, statusSchema, type Principal } from './contracts.js';
 import { assertLegalTransition, type OrderStatus, type PaymentState } from './state.js';
 import { appendTrackingEvent } from './tracking-events.js';
+import { orderReadScopeSql } from './read-scope.js';
 
 export type { Principal } from './contracts.js';
 
@@ -203,10 +204,7 @@ export class OrderService {
       SELECT orders.id, customer_id, restaurant_id, status, total, payment_state, tracking_sequence
       FROM orders
       LEFT JOIN assignments ON assignments.order_id=orders.id AND assignments.active
-      WHERE orders.id=$1 AND (
-        $2='admin' OR ($2='customer' AND customer_id=$3) OR
-        ($2='restaurant' AND restaurant_id=$3) OR ($2='rider' AND assignments.rider_id=$3)
-      )`, [id, principal.role, principal.id]);
+      WHERE orders.id=$1 AND ${orderReadScopeSql}`, [id, principal.role, principal.id]);
     const row = result.rows[0];
     if (!row) throw notFound();
     return response(row);

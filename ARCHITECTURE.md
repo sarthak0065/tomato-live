@@ -68,6 +68,8 @@ For a new stream, obtain a consistent snapshot and its high-water sequence in a 
 
 Polling sees commits across processes. LISTEN/NOTIFY can later wake the same poller if measurement justifies it; persisted events remain the delivery source.
 
+Task 6 uses the documented 500 ms poll interval, 100-event pages, 15-second idle heartbeats and five-second write-drain timeout. Pre-close cancels and waits for streams. The provisional ETA is straight-line geography distance to the known restaurant pickup point at 25 km/h, rounded up, only for a READY order with an assigned rider and a position less than 60 seconds old. DELIVERED is zero; all other states and missing targets or stale locations return null. ETA is recorded with new committed events and recomputed for current snapshots. Historical events created before Task 6 remain immutable. No delivery destination is stored by the current order contract, so the delivery leg cannot be estimated from available data.
+
 ## AI support and delay classification (D8)
 
 Initial application contract for `POST /api/support/ask` is a JWT-authenticated JSON request `{"order_id":"<id>","question":"<text>"}`. Successful JSON response includes `order_id`, `answer`, `status`, `delay_reason`, and `eta_seconds` (nullable). Validate nonempty bounded question (initial maximum 1000 characters). Use customer ownership, assigned rider scope, restaurant order scope or admin operations scope; unknown or inaccessible orders use the common error envelope.
