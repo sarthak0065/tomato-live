@@ -1,6 +1,52 @@
 # Task 8 evaluator and release audit
 
-Source: the five owner-supplied competition screenshots, transcribed in [SPEC.md](SPEC.md). No separate original image files are tracked in the repository. The screenshots define the paths and three hook shapes but leave most normal-route schemas unspecified. D2–D12 in [DECISIONS.md](DECISIONS.md) record the approved implementation assumptions. Evidence below refers to local code, real-database test runs, the completed local HTTP simulator and published CI through Task 7. Live deployment and official evaluator success remain unverified.
+Source: the five owner-supplied competition screenshots, transcribed in [SPEC.md](SPEC.md). No separate original image files are tracked in the repository. The screenshots define the paths and three hook shapes but leave most normal-route schemas unspecified. D2–D12 in [DECISIONS.md](DECISIONS.md) record the approved implementation assumptions. Evidence below refers to local code, real-database test runs, the completed local HTTP simulator and published CI through Task 7. Historical evidence is retained below. Current deployed verification is recorded in the latest release audit; official evaluator success remains unverified.
+
+
+## Latest release audit - 24 December 2026
+
+Application commit: `19d498d`. GitHub Actions CI #18 passed.
+
+Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
+
+| Requirement | Latest evidence | Status |
+| --- | --- | --- |
+| O1, O2 | Deployed API, persistent PostGIS and asynchronous dispatch worker | Operational; sustained daily capacity unverified |
+| M1 | Missing and invalid JWT rejected with HTTP 401 | Live smoke passed |
+| M2 | Completed order lifecycle through live simulator | Sampled live verification passed |
+| M3 | 100 moving riders and 10801 pings in completed 300-order run | Live functional verification passed |
+| M4 | 300/300 delivered; zero observed duplicate assignments or capacity violations | Correctness passed; 120-second target not demonstrated |
+| M5 | Sampled live SSE tracking verified | Partial; delivery-leg ETA unresolved |
+| M6 | Signed payments exercised by simulator; unsigned webhook rejected with HTTP 400 | Live smoke passed |
+| M7 | Both support questions verified using configured live LLM | Live smoke passed |
+| G1 | Real PostgreSQL concurrency regression tests passed | Local verification passed |
+| G2 | 200/200 delivered with 100 moving riders | Live functional verification passed |
+| B1, B2 | Deferred under D13 | Not implemented |
+| B3 | Rate limiting deployed; local quota and contention regressions passed | Official live bonus verification pending |
+| SUB1, SUB2 | Owner code review and walkthrough | Pending |
+| SUB3 | Public repository; genuine commits on 22, 23 and 24 December | Two additional commit days required |
+| SUB4 | Public HTTPS and OpenAPI verified | Description and submission pending |
+| SUB5 | Database restart retained 744 orders; readiness restored | Hosting continuity owner-confirmed |
+| SUB6 | Release documentation being finalized | Final audit pending |
+
+### Live performance evidence
+
+| Workload | Delivered | Assignment p95 | Maximum | Elapsed |
+| --- | --- | --- | --- | --- |
+| G2-shaped, 100 riders | 200/200 | 12.368 s | 19.204 s | 350.065 s |
+| M4-shaped, 100 riders | 300/300 | 13.982 s | 22.809 s | 543.884 s |
+
+Both completed runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; the root cause remains unconfirmed.
+
+The live simulator measures READY-to-accept latency, including network and client scheduling overhead. These measurements do not establish isolated dispatch latency or sustained 50,000-order daily capacity.
+
+The local 300-order integration benchmark passed within 120 seconds. This must not be presented as deployed performance evidence.
+
+### Release conclusion
+
+The application is deployed and functional under the completed smoke and simulator checks. Official evaluator results, live bonus scoring, the performance target, complete owner walkthrough and five-day commit requirement remain outstanding.
+
+Historical sections below describe evidence at the time of their execution. This latest release audit supersedes outdated pending statuses.
 
 ## Contract compliance
 

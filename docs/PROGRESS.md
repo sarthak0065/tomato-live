@@ -4,7 +4,7 @@ Updated 24 Dec 2026.
 
 ## Current task
 
-Task 8 — reviewed, published and CI-verified, including Docker build and container simulator. Task 9 — final targeted Codex review PASS (same-model). Both previous Medium findings are resolved in real PostgreSQL regressions; focused 11/11 and full 216/216 passed, including all 200 baseline tests. Type checking, lint and build passed. Owner authorized publication; updated CI and Docker smoke verification are required. B1/B2 remain deferred under D13.
+Release preparation and submission verification. Application commit `19d498d` is published and deployed on Railway. CI #18 passed. Final local regression passed 216/216 tests. Live AI, sampled tracking, database restart persistence and security smoke checks passed. Live simulator correctness passed, but the 120-second performance target remains unverified.
 
 ## Completed
 
@@ -68,13 +68,39 @@ Task 8 — reviewed, published and CI-verified, including Docker build and conta
 
 - Final scoped regression on native Windows PostgreSQL/PostGIS: 216/216 passed (69 unit, 147 integration), including all 200 original baseline cases. Type checking, lint and build passed. No additional standalone benchmarks were run, per owner instruction. No commit, push or deployment.
 
+## Latest release milestones - 24 Dec 2026
+
+- Resolved live AI provider completion truncation and strict response-schema failures.
+- Published application commit `19d498d` after local regression and secret scanning.
+- GitHub Actions CI #18 passed.
+- Deployed the API and persistent PostgreSQL/PostGIS database on Railway.
+- Applied migrations 001 through 004 successfully.
+- Public API: https://tomato-live-production-4fdab5ba.up.railway.app
+- Public readiness and OpenAPI access verified.
+- Live AI smoke test delivered 2/2 orders and verified both support questions.
+- Live G2-shaped run delivered 200/200 orders with 100 riders in 350.065 seconds.
+- Live M4-shaped retry delivered 300/300 orders with 100 riders in 543.884 seconds.
+- Both completed load runs observed zero duplicate assignments or capacity violations.
+- Database restart preserved the order count of 744.
+- Four live authentication and payment security smoke checks passed.
+- Repository cleanliness verified. Genuine commit dates currently span 22, 23 and 24 December.
+
 ## Open issues
 
-- Unspecified evaluator response codes and payloads, cancellation rules, radius, ETA and tool names are tracked in SPEC.md. The reviewed design supplies provisional choices where possible.
-- Hosting and actual live LLM configuration are pending. Task 7 is implemented and covered with deterministic provider doubles, but requires a legitimate configured tool-capable provider for live verification.
-- Docker is unavailable locally, so local app container build and Compose execution remain unverified. Native Windows PostgreSQL 15.20/PostGIS 3.5.3 is operational and verified; WSL is no longer required. Task 8 GitHub CI passed the production container smoke. Task 9 updated Docker CI awaits fresh-session re-review and publication.
-- Deployed evaluator/authenticated order, payment, location, dispatch, tracking and AI support contract verification remain pending. D2 records provisional location payload, metadata and response choices; D3–D4 record provisional dispatch origin, radius, responses and retry policy; D5 records provisional ETA methodology and the missing delivery destination; D7 records provisional payment contract choices; D8 records support tool/response/provider limits; D11 records provisional order contracts/cancellation rules. D12 records local JWT issuer/operator issuance assumptions; no public login was specified.
+- Unspecified evaluator contracts and provisional implementation choices remain documented in SPEC.md and DECISIONS.md (D2-D13). Official compatibility remains unverified.
+
+- Live 120-second performance target not demonstrated.
+- Earlier live simulator fetch failure root cause remains unconfirmed.
+- Sustained 50,000-order daily capacity remains unverified.
+- Delivery-leg ETA requires a stored delivery destination.
+- Official evaluator results and live bonus scoring remain pending.
+- B1 and B2 remain deferred under D13.
+- Local Docker execution remains unavailable; remote CI passed.
+- Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
+- Two additional genuine commit days and owner code walkthrough remain outstanding.
 
 ## Next action
 
-Publish the reviewed Task 9 commit and verify its GitHub CI and Docker smoke results. Hosting, public HTTPS/SSE, live LLM and official evaluator verification remain pending. B1/B2 require owner/evaluator clarification. Do not begin Task 10 without owner authorization.
+Finalize release documentation, review repository diffs, repeat secret scanning, prepare the submission description and complete the owner walkthrough. Satisfy the five-day commit requirement before submission.
+
+Do not begin Task 10 without owner authorization.

@@ -2,6 +2,56 @@
 
 A backend engineering competition project for order dispatch and live tracking. The foundation uses Node.js 22, strict TypeScript, Fastify, Zod, PostgreSQL and PostGIS.
 
+
+## Current release status - 24 December 2026
+
+- Live API: https://tomato-live-production-4fdab5ba.up.railway.app
+- OpenAPI: https://tomato-live-production-4fdab5ba.up.railway.app/docs
+- Readiness: https://tomato-live-production-4fdab5ba.up.railway.app/ready
+- Repository: https://github.com/sarthak0065/tomato-live
+- Deployment: Railway, Node.js 22, persistent PostgreSQL 15/PostGIS 3.5.
+- Verified application commit: `19d498d`.
+- GitHub Actions CI #18 passed.
+- Final local regression: 216/216 tests passed.
+- Type checking, lint, build and Git diff checks passed.
+- Live AI support: OpenRouter with NVIDIA Nemotron, both support questions verified through the simulator.
+- Test credentials: generated through the documented evaluator actor endpoint. Secrets are supplied through environment configuration.
+
+### Live verification
+
+| Check | Observed result |
+| --- | --- |
+| Public HTTPS and readiness | Passed |
+| Live AI and tracking smoke test | 2/2 orders delivered; AI and tracking verified |
+| G2-shaped simulator | 200/200 delivered, 100 riders, 6901 pings |
+| G2 elapsed / assignment p95 | 350.065 s / 12.368 s |
+| M4-shaped simulator retry | 300/300 delivered, 100 riders, 10801 pings |
+| M4 elapsed / assignment p95 | 543.884 s / 13.982 s |
+| Duplicate assignment and capacity violations | Zero observed in completed simulator runs |
+| Sampled live tracking | Verified |
+| Database restart persistence | Order count remained 744 |
+| Missing and invalid JWT | Both rejected with HTTP 401 |
+| Unsigned payment webhook | Rejected with HTTP 400 |
+| Unauthenticated AI support | Rejected with HTTP 401 |
+
+### Known limitations
+
+- The local M4 integration benchmark assigned 300/300 orders in 120 seconds, but the live simulator did not demonstrate the 120-second performance target.
+- An earlier live 300-order attempt failed with a fetch error. The retry completed; the original failure's root cause remains unconfirmed.
+- Live READY-to-accept latency includes network and simulator scheduling overhead.
+- Sustained capacity of 50,000 orders per day has not been established.
+- Delivery-leg ETA remains unavailable without a stored destination.
+- B3 rate limiting is implemented and deployed; official live bonus scoring remains unverified.
+- B1 route batching and B2 surge-aware assignment are deferred.
+- Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
+- Official evaluator results and the owner walkthrough remain pending.
+
+### AI-assisted development
+
+Codex assisted implementation and testing. Antigravity provided independent reviews where available. ChatGPT assisted provider debugging, manual deployment, live verification and documentation preparation. The owner executed the guided manual operations. See [AI usage log](docs/AI_USAGE.md).
+
+The following sections retain the historical engineering record. Earlier pending statuses describe the state at the time of those checks; this current release section supersedes them.
+
 ## Local setup
 
 Requires Node.js 22.13+ and npm. Docker Compose is recommended for the local database; an existing PostgreSQL 15+ server with PostGIS installed also works.
@@ -115,7 +165,7 @@ Configure `LLM_BASE_URL` (HTTPS OpenAI-compatible API base such as `/v1`, or loo
 
 Reason precedence is `NONE` for terminal orders, `AWAITING_PAYMENT` for unpaid orders, `RESTAURANT_PENDING` for PLACED/ACCEPTED, `AWAITING_RIDER` for READY without active assignment, `RIDER_OFFLINE` for an assigned rider with a last-seen timestamp at least 60 seconds old, otherwise `UNKNOWN`. These describe observable conditions; an actual missed deadline cannot be inferred without a promised delivery time. ETA reuses D5 and is null for the delivery leg without a stored destination.
 
-If provider configuration is missing or invalid, the request times out, capacity is saturated or the provider fails/rate-limits, the endpoint returns a clear 503. Invalid provider output, unsupported/cross-order tool requests or missing required tool calls return 502. No simulated AI success or arbitrary provider text is returned. A per-process cap of four active requests and ten-second deadline apply by default, with at most three model turns, two unique tool calls, 256 completion tokens per turn and a 64 KiB response limit. Logs omit request prompts, tool payloads and credentials.
+If provider configuration is missing or invalid, the request times out, capacity is saturated or the provider fails/rate-limits, the endpoint returns a clear 503. Invalid provider output, unsupported/cross-order tool requests or missing required tool calls return 502. No simulated AI success or arbitrary provider text is returned. A per-process cap of four active requests and ten-second deadline apply by default, with at most three model turns, two unique tool calls, 1024 completion tokens per turn and a 64 KiB response limit. Logs omit request prompts, tool payloads and credentials.
 
 ## Task 9 bonus — API rate limiting
 
@@ -125,7 +175,7 @@ Exceeded quotas return HTTP 429 with `{"error":{"code":"RATE_LIMITED","message":
 
 Failed-authentication and invalid-webhook accounting use a separate two-connection PostgreSQL pool with a two-request concurrency cap, 250 ms lock timeout, 500 ms statement/connection timeout and 800 ms query timeout. Saturation or accounting failures return 429 for those invalid attempts. This adds at most two database connections per API process beyond `DB_POOL_MAX`. Unsupported webhook content types (415) and oversized bodies (413) rejected by the parser before pre-validation do not consume a bucket.
 
-Pre-remediation Task 9 verification passed 207/207 tests (65 unit, 142 real PostgreSQL/PostGIS integration tests), including all 200 baseline tests. Fresh-session Codex review also passed the suite and found one Medium and three Low defects. The first four fixes are described in D13; focused remediation verification passed 55/55 and full regression passed 214/214 (69 unit, 145 real integrations). A subsequent fresh-session Codex review reproduced signed replay quota exhaustion and failed-authentication pool starvation, prompting the final scoped fixes above. No bonus score has been officially verified; updated Docker CI and live verification remain pending.
+Pre-remediation Task 9 verification passed 207/207 tests (65 unit, 142 real PostgreSQL/PostGIS integration tests), including all 200 baseline tests. Fresh-session Codex review also passed the suite and found one Medium and three Low defects. The first four fixes are described in D13; focused remediation verification passed 55/55 and full regression passed 214/214 (69 unit, 145 real integrations). A subsequent fresh-session Codex review reproduced signed replay quota exhaustion and failed-authentication pool starvation, prompting the final scoped fixes above. No bonus score has been officially verified; updated CI passed; official live bonus verification remains pending.
 
 ## Simulator and end-to-end checks (Task 8)
 
@@ -153,7 +203,7 @@ For a short isolated smoke test on PowerShell, set `$env:SIMULATOR_RIDERS='4'`, 
 
 Use a continuously running Node 22 container or equivalent runtime with a persistent PostgreSQL 15+/PostGIS database. A static-site-only or sleeping runtime cannot reliably keep the dispatch worker active. Build with `docker build -t tomato-live .`. Configure the production environment with `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT`, `DATABASE_URL`, `JWT_SECRET`, `PAYMENT_WEBHOOK_SECRET`, `ENABLE_EVAL_ACTORS=true` for evaluation, and the three LLM provider settings. Set `DB_POOL_MAX` within the database connection budget across processes. Use the hosting platform's secret settings and the evaluator's specified webhook secret rather than putting values in Docker commands or source control.
 
-Run the migration command `node dist/db/migrate-cli.js` against the target database using the built image before starting `node dist/server.js`. Use persistent DB storage, a TLS-enabled public URL and an SSE-compatible proxy with buffering disabled and idle timeout longer than the heartbeat interval. Verify `/health`, `/ready`, `/docs`, the simulator, process restart with the same DB and streaming replay via public HTTPS. Keep the service available through the displayed 31 Jan deadline. See [the evaluator/release audit](docs/EVALUATOR_AUDIT.md) for all checks and remaining assumptions. The local compiled runtime, fresh migrations, G2 HTTP run and restart checks passed. Production-image CI smoke verification is tracked in GitHub Actions; local Docker is unavailable. Hosting, live HTTPS, provider credentials and official evaluator verification remain pending. No live URL is available.
+Run the migration command `node dist/db/migrate-cli.js` against the target database using the built image before starting `node dist/server.js`. Use persistent DB storage, a TLS-enabled public URL and an SSE-compatible proxy with buffering disabled and idle timeout longer than the heartbeat interval. Verify `/health`, `/ready`, `/docs`, the simulator, process restart with the same DB and streaming replay via public HTTPS. Keep the service available through the displayed 31 Jan deadline. See [the evaluator/release audit](docs/EVALUATOR_AUDIT.md) for all checks and remaining assumptions. The local compiled runtime, fresh migrations, G2 HTTP run and restart checks passed. Production-image CI smoke verification is tracked in GitHub Actions; local Docker is unavailable. Railway deployment, public HTTPS and live AI smoke verification have passed. Official evaluator verification remains pending.
 
 ## Verification
 
@@ -167,9 +217,9 @@ Run the migration command `node dist/db/migrate-cli.js` against the target datab
 
 ## Feature status
 
-Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, Task 5 durable dispatch and rider assignment, Task 6 SSE tracking and pickup ETA, and Task 7 grounded AI support are implemented and independently reviewed. Post-pickup ETA remains unresolved because a delivery destination is absent from the evaluator contract and persisted order data. AI provider configuration, live LLM verification and deployed evaluator verification remain pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, Task 5 durable dispatch and rider assignment, Task 6 SSE tracking and pickup ETA, and Task 7 grounded AI support are implemented and independently reviewed. Post-pickup ETA remains unresolved because a delivery destination is absent from the evaluator contract and persisted order data. Live AI provider verification passed. Official evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
 
-Task 8 (`1e7d24c`) passed [full CI and production-container smoke verification](https://github.com/sarthak0065/tomato-live/actions/runs/51323397510). Task 9 implements B3 rate limiting; final targeted Codex review (same-model) passed with 11 focused and 216 full regression tests on native Windows PostgreSQL/PostGIS, including all 200 baseline tests. Type checking, lint and build passed. Updated CI and live verification remain pending. B1 route batching and B2 surge-aware assignment require clarified route/demand semantics and dispatch design approval. No individual bonus point allocation is specified.
+Task 8 (`1e7d24c`) passed [full CI and production-container smoke verification](https://github.com/sarthak0065/tomato-live/actions/runs/51323397510). Task 9 implements B3 rate limiting; final targeted Codex review (same-model) passed with 11 focused and 216 full regression tests on native Windows PostgreSQL/PostGIS, including all 200 baseline tests. Type checking, lint and build passed. Updated CI passed. Live verification results and limitations are recorded in the current release status. B1 route batching and B2 surge-aware assignment require clarified route/demand semantics and dispatch design approval. No individual bonus point allocation is specified.
 
 Local verification on 22 Dec 2026 after Antigravity's independent PASS verdict: 25 tests passed (15 unit and 10 real PostgreSQL/PostGIS integration), type checking, linting, build, dependency audit, compiled migration and HTTP smoke test passed. [Foundation GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed with a real PostGIS service. Local app container execution remains unverified.
 
