@@ -28,7 +28,7 @@ const errorResponse = {
   },
 };
 
-const errors = { 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse, 500: errorResponse };
+const errors = { 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse, 429: errorResponse, 500: errorResponse };
 const params = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } };
 
 export function registerOrderRoutes(app: FastifyInstance, options: OrderRouteOptions): void {

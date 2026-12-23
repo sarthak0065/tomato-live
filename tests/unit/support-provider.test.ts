@@ -29,7 +29,7 @@ describe('OpenAI-compatible provider HTTP protocol (local test double)',()=>{
     const provider=new ChatCompletionProvider({baseUrl:url,model:'test-model',apiKey:key});
     const result=await provider.complete([{role:'user',content:'question'}],new AbortController().signal);
     expect(result).toHaveProperty('choices');expect(path).toBe('/v1/chat/completions');expect(authMatches).toBe(true);
-    expect(observed).toMatchObject({model:'test-model',messages:[{role:'user',content:'question'}],stream:false,max_completion_tokens:256,tools:[{function:{name:'get_order_context'}},{function:{name:'get_delay_reason'}}]});
+    expect(observed).toMatchObject({model:'test-model',messages:[{role:'user',content:'question'}],stream:false,max_completion_tokens:1024,tools:[{function:{name:'get_order_context'}},{function:{name:'get_delay_reason'}}]});
   });
   it.each([429,500,401])('maps non-success provider status %i to a safe unavailable error',async(status)=>{
     const url=await listen((_req,res)=>{res.writeHead(status);res.end('private provider response');});const provider=new ChatCompletionProvider({baseUrl:url,model:'test',apiKey:key});

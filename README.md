@@ -31,6 +31,10 @@ For the optional containerized app, fill `CONTAINER_DATABASE_URL` with the same 
 | PAYMENT_WEBHOOK_SECRET | Required for API startup; nonblank provider shared secret. Supply the evaluator's specified value through deployment configuration. |
 | ENABLE_EVAL_ACTORS | false; explicitly set true to enable evaluator actor seeding |
 | DISPATCH_RADIUS_METERS | 5000; configurable positive integer radius (provisional D4) |
+| API_RATE_LIMIT_ACTOR_PER_MINUTE | 1200; total authenticated requests per verified actor |
+| API_RATE_LIMIT_AUTH_FAILURE_PER_MINUTE | 120; failed authentication attempts per direct source IP |
+| API_RATE_LIMIT_WEBHOOK_PER_MINUTE | 1200; verified webhook attempts per direct source IP |
+| API_RATE_LIMIT_WEBHOOK_INVALID_PER_MINUTE | 120; invalid webhook verification/decoding attempts per direct source IP |
 | LLM_BASE_URL, LLM_MODEL, LLM_API_KEY | Optional for server startup; all required for AI support. OpenAI-compatible Chat Completions base URL, tool-capable model, provider secret. |
 | LLM_TIMEOUT_MS | 10000; total provider deadline, 1000–30000 |
 | LLM_MAX_CONCURRENT | 4; per-process active support requests, 1–32 |
@@ -113,6 +117,16 @@ Reason precedence is `NONE` for terminal orders, `AWAITING_PAYMENT` for unpaid o
 
 If provider configuration is missing or invalid, the request times out, capacity is saturated or the provider fails/rate-limits, the endpoint returns a clear 503. Invalid provider output, unsupported/cross-order tool requests or missing required tool calls return 502. No simulated AI success or arbitrary provider text is returned. A per-process cap of four active requests and ten-second deadline apply by default, with at most three model turns, two unique tool calls, 256 completion tokens per turn and a 64 KiB response limit. Logs omit request prompts, tool payloads and credentials.
 
+## Task 9 bonus — API rate limiting
+
+General API quotas (B3) are enforced by PostgreSQL-backed atomic minute buckets shared across API processes. A customer, restaurant, rider or admin has one quota across authenticated routes, independent of their IP or token representation. Failed authentications and webhook signature/decoding failures each have a separate per-source quota. After signature and schema validation, a distinct eligible payment charges the verified webhook quota in the same transaction as its payment event and paid marker. Replays return 409 without charging that quota; exhausted admission returns 429 and rolls back the payment. HOOK1 retains its original 60/minute limit. The server explicitly uses `trustProxy: false` and the connection IP; configure a reviewed trusted proxy allowlist only when deploying behind a known proxy. OpenAPI, health and readiness are unmetered. SSE counts once when opened or reconnected; subsequent authorization checks continue throughout the stream.
+
+Exceeded quotas return HTTP 429 with `{"error":{"code":"RATE_LIMITED","message":"API request limit exceeded"}}` and `Retry-After: 60`. All limit settings accept positive integers up to 1,000,000 per minute. Migrations 003 and 004 are required before starting the updated application. Maintenance deletes expired buckets in limited, non-blocking batches on the background worker lifecycle. The JWT verifier caches recent exact permanent failures by hashed token fingerprint (1,024 entries, 60-second expiry); unique invalid tokens still require verification. No raw token or signature is retained and no shared-IP pre-authentication gate denies valid actors. The existing 1 MiB input ceiling remains. Minute windows permit adjacent-window bursts; live proxy behavior and evaluator scoring remain unverified. See [bonus analysis](docs/EVALUATOR_AUDIT.md#task-9-bonus-opportunity-analysis).
+
+Failed-authentication and invalid-webhook accounting use a separate two-connection PostgreSQL pool with a two-request concurrency cap, 250 ms lock timeout, 500 ms statement/connection timeout and 800 ms query timeout. Saturation or accounting failures return 429 for those invalid attempts. This adds at most two database connections per API process beyond `DB_POOL_MAX`. Unsupported webhook content types (415) and oversized bodies (413) rejected by the parser before pre-validation do not consume a bucket.
+
+Pre-remediation Task 9 verification passed 207/207 tests (65 unit, 142 real PostgreSQL/PostGIS integration tests), including all 200 baseline tests. Fresh-session Codex review also passed the suite and found one Medium and three Low defects. The first four fixes are described in D13; focused remediation verification passed 55/55 and full regression passed 214/214 (69 unit, 145 real integrations). A subsequent fresh-session Codex review reproduced signed replay quota exhaustion and failed-authentication pool starvation, prompting the final scoped fixes above. No bonus score has been officially verified; updated Docker CI and live verification remain pending.
+
 ## Simulator and end-to-end checks (Task 8)
 
 Run against an isolated local or explicitly authorized evaluation environment. The simulator creates persistent synthetic actors and orders through HTTP and does not clean up by mutating the database. Enable `ENABLE_EVAL_ACTORS=true` on the target and provide the matching `PAYMENT_WEBHOOK_SECRET` through your ignored `.env` or process environment. Start the database, migrate and start the API and worker using the setup above.
@@ -154,6 +168,8 @@ Run the migration command `node dist/db/migrate-cli.js` against the target datab
 ## Feature status
 
 Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, Task 5 durable dispatch and rider assignment, Task 6 SSE tracking and pickup ETA, and Task 7 grounded AI support are implemented and independently reviewed. Post-pickup ETA remains unresolved because a delivery destination is absent from the evaluator contract and persisted order data. AI provider configuration, live LLM verification and deployed evaluator verification remain pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+
+Task 8 (`1e7d24c`) passed [full CI and production-container smoke verification](https://github.com/sarthak0065/tomato-live/actions/runs/51323397510). Task 9 implements B3 rate limiting; final targeted Codex review (same-model) passed with 11 focused and 216 full regression tests on native Windows PostgreSQL/PostGIS, including all 200 baseline tests. Type checking, lint and build passed. Updated CI and live verification remain pending. B1 route batching and B2 surge-aware assignment require clarified route/demand semantics and dispatch design approval. No individual bonus point allocation is specified.
 
 Local verification on 22 Dec 2026 after Antigravity's independent PASS verdict: 25 tests passed (15 unit and 10 real PostgreSQL/PostGIS integration), type checking, linting, build, dependency audit, compiled migration and HTTP smoke test passed. [Foundation GitHub Actions run 51053051767](https://github.com/sarthak0065/tomato-live/actions/runs/51053051767) passed with a real PostGIS service. Local app container execution remains unverified.
 

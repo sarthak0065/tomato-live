@@ -21,7 +21,7 @@ export class ChatCompletionProvider implements SupportProvider {
   async complete(messages:readonly Message[],signal:AbortSignal):Promise<unknown>{
     const response=await fetch(this.endpoint,{method:'POST',redirect:'error',signal,
       headers:{authorization:`Bearer ${this.config.apiKey}`,'content-type':'application/json'},
-      body:JSON.stringify({model:this.config.model,messages,tools:definitions,tool_choice:'auto',max_completion_tokens:256,stream:false})});
+      body:JSON.stringify({model:this.config.model,messages,tools:definitions,tool_choice:'auto',max_completion_tokens:1024,stream:false})});
     if(!response.ok){await response.body?.cancel();throw unavailableProvider();}
     const limit=64*1024;
     if(!response.body||Number(response.headers.get('content-length'))>limit){await response.body?.cancel();throw invalidProvider();}

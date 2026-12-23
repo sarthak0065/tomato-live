@@ -1,19 +1,20 @@
 import type { Pool } from 'pg';
 import { ApiError } from '../app/errors.js';
+import type { ApiRateLimiter } from '../app/rate-limit.js';
 import type { PaymentEvent } from './contracts.js';
 
 function paymentConflict(): ApiError {
   return new ApiError(409, 'PAYMENT_CONFLICT', 'Payment already recorded or order is ineligible');
 }
 
-export async function recordPayment(pool: Pool, event: PaymentEvent): Promise<void> {
+export async function recordPayment(pool: Pool, event: PaymentEvent, admission?: { limiter: ApiRateLimiter; subject: string }): Promise<void> {
   const { order_id: orderId, amount } = event.data;
   const client = await pool.connect();
   let discard = false;
   try {
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-    // Payment only needs the order lock. It serializes with acceptance, cancellation
-    // and every other payment attempt for the same order.
+    // The order lock serializes with acceptance, cancellation and other payments
+    // for this order. Event uniqueness and quota admission follow that lock.
     const locked = await client.query<{ status: string; payment_state: string; amount_matches: boolean }>(
       'SELECT status,payment_state,total=$2::numeric AS amount_matches FROM orders WHERE id=$1 FOR UPDATE',
       [orderId, amount],
@@ -30,6 +31,10 @@ export async function recordPayment(pool: Pool, event: PaymentEvent): Promise<vo
       [event.id, orderId, amount],
     );
     if (inserted.rowCount !== 1) throw paymentConflict();
+
+    // Only a distinct eligible payment charges the source quota. Keep the charge
+    // and payment event in this transaction so a rejected admission leaves no effects.
+    await admission?.limiter.admitPayment(client, admission.subject);
 
     const updated = await client.query(
       `UPDATE orders SET payment_state='PAID',paid_event_id=$2,updated_at=clock_timestamp()

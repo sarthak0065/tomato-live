@@ -14,6 +14,14 @@ describe('environment configuration', () => {
       .toMatchObject({ port: 8080, enableEvalActors: true });
     expect(readConfig({ ...valid, ENABLE_EVAL_ACTORS: 'false' }).enableEvalActors).toBe(false);
   });
+
+  it('defaults API request quotas and accepts explicit positive overrides', () => {
+    expect(readConfig(valid).rateLimits).toEqual({ actor: 1200, authFailure: 120, webhook: 1200, webhookInvalid: 120 });
+    expect(readConfig({ ...valid, API_RATE_LIMIT_ACTOR_PER_MINUTE: '300', API_RATE_LIMIT_AUTH_FAILURE_PER_MINUTE: '20', API_RATE_LIMIT_WEBHOOK_PER_MINUTE: '600', API_RATE_LIMIT_WEBHOOK_INVALID_PER_MINUTE: '40' }).rateLimits)
+      .toEqual({ actor: 300, authFailure: 20, webhook: 600, webhookInvalid: 40 });
+    expect(() => readConfig({ ...valid, API_RATE_LIMIT_ACTOR_PER_MINUTE: '0' })).toThrow(/API_RATE_LIMIT_ACTOR_PER_MINUTE/);
+    expect(() => readConfig({ ...valid, API_RATE_LIMIT_WEBHOOK_PER_MINUTE: '1.1' })).toThrow(/API_RATE_LIMIT_WEBHOOK_PER_MINUTE/);
+  });
   it.each(['0', '65536', 'abc', '1.5'])('rejects invalid port %s', (port) => {
     expect(() => readConfig({ ...valid, PORT: port })).toThrow(/PORT/);
   });

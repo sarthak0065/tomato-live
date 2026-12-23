@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { defaultApiRateLimits } from './rate-limit.js';
+
+const positiveRequestLimit = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(1_000_000));
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -12,6 +15,10 @@ const envSchema = z.object({
   ENABLE_EVAL_ACTORS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   DB_POOL_MAX: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(10),
   DISPATCH_RADIUS_METERS: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive()).default(5000),
+  API_RATE_LIMIT_ACTOR_PER_MINUTE: positiveRequestLimit.default(defaultApiRateLimits.actor),
+  API_RATE_LIMIT_AUTH_FAILURE_PER_MINUTE: positiveRequestLimit.default(defaultApiRateLimits.authFailure),
+  API_RATE_LIMIT_WEBHOOK_PER_MINUTE: positiveRequestLimit.default(defaultApiRateLimits.webhook),
+  API_RATE_LIMIT_WEBHOOK_INVALID_PER_MINUTE: positiveRequestLimit.default(defaultApiRateLimits.webhookInvalid),
 });
 
 export class ConfigError extends Error {
@@ -37,6 +44,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     enableEvalActors: value.ENABLE_EVAL_ACTORS,
     dbPoolMax: value.DB_POOL_MAX,
     dispatchRadiusMeters: value.DISPATCH_RADIUS_METERS,
+    rateLimits: { actor: value.API_RATE_LIMIT_ACTOR_PER_MINUTE, authFailure: value.API_RATE_LIMIT_AUTH_FAILURE_PER_MINUTE,
+      webhook: value.API_RATE_LIMIT_WEBHOOK_PER_MINUTE, webhookInvalid: value.API_RATE_LIMIT_WEBHOOK_INVALID_PER_MINUTE },
   };
 }
 

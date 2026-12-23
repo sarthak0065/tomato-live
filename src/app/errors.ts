@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     message: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -18,6 +19,7 @@ export function installErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) {
       if (error.statusCode === 401) reply.header('WWW-Authenticate', 'Bearer');
+      if (error.statusCode === 429 && error.retryAfterSeconds !== undefined) reply.header('Retry-After', String(error.retryAfterSeconds));
       return reply.code(error.statusCode).send({ error: { code: error.code, message: error.message } });
     }
     if (typeof error === 'object' && error !== null && 'validation' in error && error.validation) {

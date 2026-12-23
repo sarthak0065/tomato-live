@@ -5,8 +5,10 @@ import { parseInput, zodCompiler } from '../app/validation.js';
 import { readPaymentSecret } from './config.js';
 import { paymentEventSchema, verifyAndDecodePayment } from './contracts.js';
 import { recordPayment } from './service.js';
+import type { ApiRateLimiter } from '../app/rate-limit.js';
+import { ApiError } from '../app/errors.js';
 
-export interface PaymentRouteOptions { pool: Pool; secret: string }
+export interface PaymentRouteOptions { pool: Pool; secret: string; rateLimiter?: ApiRateLimiter }
 
 const headersSchema = z.object({ 'x-signature': z.string() });
 const errorResponse = {
@@ -22,7 +24,13 @@ export async function registerPaymentRoutes(app: FastifyInstance, options: Payme
 
   app.post('/api/payments/webhook', {
     preValidation: async (request) => {
-      request.body = verifyAndDecodePayment(request.body, request.headers['x-signature'], secret);
+      // A shared proxy connection cannot mix unverified attempts with verified payments.
+      try {
+        request.body = verifyAndDecodePayment(request.body, request.headers['x-signature'], secret);
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode === 400) await options.rateLimiter?.enforce('webhook_invalid', request.ip);
+        throw error;
+      }
     },
     validatorCompiler: zodCompiler({ body: paymentEventSchema, headers: headersSchema }),
     schema: {
@@ -40,11 +48,12 @@ export async function registerPaymentRoutes(app: FastifyInstance, options: Payme
       },
       response: {
         200: { type: 'object', required: ['status'], properties: { status: { type: 'string', const: 'ok' } } },
-        400: errorResponse, 404: errorResponse, 409: errorResponse, 500: errorResponse,
+        400: errorResponse, 404: errorResponse, 409: errorResponse, 429: errorResponse, 500: errorResponse,
       },
     },
   }, async (request) => {
-    await recordPayment(options.pool, parseInput(paymentEventSchema, request.body));
+    await recordPayment(options.pool, parseInput(paymentEventSchema, request.body),
+      options.rateLimiter ? { limiter: options.rateLimiter, subject: request.ip } : undefined);
     return { status: 'ok' };
   });
 }

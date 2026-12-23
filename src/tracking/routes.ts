@@ -30,7 +30,8 @@ export function registerTrackingRoutes(app: FastifyInstance, options: TrackingRo
     schema: { description:'Authorized SSE with snapshot or Last-Event-ID replay and 15-second heartbeats.', security:[{bearerAuth:[]}],
       params:{type:'object',required:['id'],properties:{id:{type:'string',format:'uuid'}}},
       headers:{type:'object',properties:{'last-event-id':{type:'string'}}},
-      response:{200:{description:'Server-Sent Events',content:{'text/event-stream':{schema:{type:'string'}}}}} },
+      response:{200:{description:'Server-Sent Events',content:{'text/event-stream':{schema:{type:'string'}}}},
+        429:{type:'object',required:['error'],properties:{error:{type:'object',required:['code','message'],properties:{code:{type:'string'},message:{type:'string'}}}}}} },
   }, async (request,reply) => {
     const actor = await options.authenticate(request);
     const id = parseInput(idSchema,request.params.id);

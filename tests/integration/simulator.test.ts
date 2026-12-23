@@ -2,9 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Pool } from 'pg';
 import { buildApp } from '../../src/app/app.js';
+import { ApiRateLimiter } from '../../src/app/rate-limit.js';
 import { createAuthenticationResolver } from '../../src/auth/actors.js';
 import { JwtService } from '../../src/auth/jwt.js';
-import { createPool, isDatabaseReady } from '../../src/db/pool.js';
+import { createAbusePool, createPool, isDatabaseReady } from '../../src/db/pool.js';
 import { migrate } from '../../src/db/migrate.js';
 import { DispatchService } from '../../src/dispatch/service.js';
 import { startDispatchWorker } from '../../src/dispatch/worker.js';
@@ -14,6 +15,7 @@ import { parseSimulatorOptions, runSimulator } from '../../scripts/simulator.js'
 
 let adminPool: Pool;
 let pool: Pool;
+let abusePool: Pool;
 let schema: string;
 const secret = randomBytes(32).toString('hex');
 const jwt = new JwtService({ secret, ttlSeconds: 3600 });
@@ -28,20 +30,22 @@ beforeAll(async () => {
   const scoped = new URL(url);
   scoped.searchParams.set('options', `-c search_path=${schema},public`);
   pool = createPool(scoped.toString(), 10);
+  abusePool = createAbusePool(scoped.toString());
   await migrate(pool);
 });
 
 afterAll(async () => {
-  await pool?.end();
+  await Promise.all([pool?.end(), abusePool?.end()]);
   if (schema) await adminPool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
   await adminPool?.end();
 });
 
 async function start() {
-  const authenticate = createAuthenticationResolver(pool, jwt);
+  const rateLimiter = new ApiRateLimiter(pool, abusePool);
+  const authenticate = createAuthenticationResolver(pool, jwt, rateLimiter);
   const app = buildApp({ readiness: () => isDatabaseReady(pool), logLevel: 'silent',
     orders: { service: new OrderService(pool), authenticate },
-    evalActors: { service: new EvalActorService(pool, jwt), enabled: true }, payments: { pool, secret },
+    evalActors: { service: new EvalActorService(pool, jwt), enabled: true }, payments: { pool, secret, rateLimiter },
     riderLocations: { pool, authenticate }, dispatch: { pool, authenticate, radiusMeters: 5000 }, tracking: { pool, authenticate },
     support: { pool, authenticate, provider: undefined },
   });

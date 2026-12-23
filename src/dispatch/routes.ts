@@ -9,7 +9,7 @@ import { DispatchService } from './service.js';
 export interface DispatchRouteOptions { pool: Pool; authenticate: (request: FastifyRequest) => Principal | Promise<Principal>; radiusMeters: number }
 const id = { type: 'string', format: 'uuid' };
 const error = { type: 'object', properties: { error: { type: 'object', required: ['code', 'message'], properties: { code: { type: 'string' }, message: { type: 'string' } } } } };
-const errors = { 400: error, 401: error, 403: error, 404: error, 409: error, 500: error };
+const errors = { 400: error, 401: error, 403: error, 404: error, 409: error, 429: error, 500: error };
 
 export function registerDispatchRoutes(app: FastifyInstance, options: DispatchRouteOptions): void {
   const service = new DispatchService(options.pool, options.radiusMeters);

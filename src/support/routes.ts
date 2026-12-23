@@ -27,7 +27,7 @@ export function registerSupportRoutes(app:FastifyInstance,options:SupportRouteOp
     validatorCompiler:zodCompiler({body:supportRequestSchema}),
     schema:{description:'Read-only support with authorized order-context and delay-reason tools. The model selects an answer focus and the server renders persisted facts.',security:[{bearerAuth:[]}],
       body:{type:'object',additionalProperties:false,required:['order_id','question'],properties:{order_id:{type:'string',format:'uuid'},question:{type:'string',minLength:1,maxLength:1000}}},
-      response:{200:{type:'object',required:['order_id','answer','status','delay_reason','eta_seconds'],properties:{order_id:{type:'string',format:'uuid'},answer:{type:'string'},status:{type:'string',enum:orderStatuses},delay_reason:{type:'string',enum:delayReasons},eta_seconds:{type:['integer','null']}}},400:error,401:error,404:error,413:error,500:error,502:error,503:error}},
+      response:{200:{type:'object',required:['order_id','answer','status','delay_reason','eta_seconds'],properties:{order_id:{type:'string',format:'uuid'},answer:{type:'string'},status:{type:'string',enum:orderStatuses},delay_reason:{type:'string',enum:delayReasons},eta_seconds:{type:['integer','null']}}},400:error,401:error,404:error,413:error,429:error,500:error,502:error,503:error}},
   },async(request,reply)=>{
     const actor=actors.get(request);if(!actor)throw new ApiError(401,'UNAUTHENTICATED','Authentication required');
     const controller=new AbortController();const abort=()=>controller.abort();

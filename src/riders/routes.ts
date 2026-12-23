@@ -33,7 +33,7 @@ export function registerRiderLocationRoutes(app: FastifyInstance, options: Rider
       } },
       response: {
         200: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ok', 'ignored'] } } },
-        400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 500: errorResponse,
+        400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse, 429: errorResponse, 500: errorResponse,
       },
     },
   }, async (request) => {

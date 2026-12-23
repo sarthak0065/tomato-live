@@ -31,7 +31,7 @@ const statusResponse = (status: string) => ({
 });
 
 export function buildApp(options: AppOptions): FastifyInstance {
-  const app = Fastify({ logger: loggerOptions(options.logLevel, options.logStream), bodyLimit: 1024 * 1024 });
+  const app = Fastify({ logger: loggerOptions(options.logLevel, options.logStream), bodyLimit: 1024 * 1024, trustProxy: false });
   installErrorHandling(app);
   app.register(swagger, {
     openapi: { openapi: '3.0.3', info: { title: 'Tomato Live API', version: '0.1.0' }, components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } } },
