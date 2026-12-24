@@ -5,18 +5,18 @@ Exact paths and fields come from SPEC.md. Test names are suggested identifiers. 
 
 ## Latest verification - 24 December 2026
 
-Historical verified commit: `19d498d`. Latest published UI commit: `a3fa6ae`; latest deployment verification pending.
+Verified D14 deployment: `e686d43`, with a 260-test local regression and live bonus and simulator checks.
 
 | Requirement | Actual verification | Result |
 | --- | --- | --- |
-| Engineering | Full local regression | 232/232 passed before final frontend test additions |
+| Engineering | Full local regression | 260/260 passed |
 | Engineering | Type checking, lint, build and diff check | Passed |
-| Engineering | GitHub Actions CI #18 | Passed |
+| Engineering | Corrected D14 [GitHub Actions CI and Docker smoke](https://github.com/sarthak0065/tomato-live/actions/runs/51635619542) | Passed |
 | M1 | Missing and invalid JWT over public HTTPS | Both HTTP 401 |
 | M2, M6 | Live simulator order lifecycle and signed payments | Passed in completed runs |
 | M3 | 100 moving riders, 10801 pings | Passed in completed 300-order run |
 | M4, G1 | Local 300-order integration benchmark | 300/300 assigned in 120 seconds |
-| M4 | Live 300-order simulator retry | 300/300 delivered in 543.884 seconds; 120-second target not demonstrated |
+| M4 | Final live 300-order simulator | 300/300 assigned within 114.493 s of workload start; zero observed violations; 125.516 s including initialization |
 | M5 | Sampled live SSE tracking | Passed; destination-aware ETA implemented and locally tested |
 | M6 | Unsigned live payment webhook | HTTP 400, rejected |
 | M7 | Actual provider execution for both support questions | Passed |
@@ -24,7 +24,7 @@ Historical verified commit: `19d498d`. Latest published UI commit: `a3fa6ae`; la
 | G2 | Live 200-order, 100-rider simulator | 200/200 delivered in 350.065 seconds |
 | O2, SUB5 | Persistent database restart | Order count unchanged at 744; readiness restored |
 | B3 | Local quota, replay and contention regressions | Passed; deployed bonus scoring unverified |
-| B1, B2 | Route batching and surge-aware assignment | Deferred |
+| B1, B2 | D14 geographic pairing and demand/slot selection | Targeted real-DB and live probes passed |
 | SUB3 | Genuine commit dates | 3 of 5 required days |
 | SUB4, SUB5 | Public HTTPS, readiness and OpenAPI | Passed |
 | Engineering | Backend unit regression | 86/86 passed |

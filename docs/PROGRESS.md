@@ -4,7 +4,7 @@ Updated 24 Dec 2026.
 
 ## Current task
 
-Remaining competition requirements under owner authorization. D14 initial commit `3b1086b` deployed successfully; B1–B3 live checks passed. The revised client delivered 300/300 in 154.025 seconds, with 244 assignments within 120 seconds. Pending-slot concentration correction passed five focused regressions and final 260/260 local suite, including the 300-order/120-second integration case. Type checking, lint and build passed. Final live performance verification awaits publication.
+Remaining competition requirements under owner authorization. D14 commits `3b1086b` and `e686d43` deployed successfully; both GitHub CI and Docker smoke checks passed. Final B1–B3 live checks passed. Final live workload accepted 300/300 within 114.493 seconds from submission start and delivered all within 115.540 seconds; total elapsed 125.516 seconds including initialization. No observed duplicate assignments or capacity violations. Fresh 260/260 local suite, type checking, lint, build and diff check passed. Official evaluation and submission remain pending.
 
 ## Completed
 
@@ -90,25 +90,26 @@ Remaining competition requirements under owner authorization. D14 initial commit
 - Responsive React dashboard, unified production build and destination-aware ETA implemented.
 - Migration 005 deployed; existing evaluator requests remain compatible.
 - Configurable worker concurrency implemented; production restored to one worker.
-- Latest live benchmark delivered 300/300 orders in 584.286 seconds with zero observed assignment or capacity violations.
+- Historical four-worker live benchmark delivered 300/300 orders in 584.286 seconds with zero observed assignment or capacity violations.
+- Final D14 live benchmark accepted all 300 orders within 114.493 seconds and delivered all within 115.540 seconds of workload start; full elapsed 125.516 seconds, p95 6.517 seconds, 2,317 pings, no observed duplicate or capacity violations, AI and SSE verified.
 - Desktop and mobile visual checks owner-confirmed. Browser reconnect event verification deferred.
 
 ## Open issues
 
 - Unspecified evaluator contracts and provisional implementation choices remain documented in SPEC.md and DECISIONS.md (D2-D13). Official compatibility remains unverified.
 
-- Live 120-second performance target not demonstrated.
+- Live 120-second assignment-window target demonstrated on D14; official evaluator execution remains pending. Full elapsed including initialization was 125.516 seconds.
 - Earlier live simulator fetch failure root cause remains unconfirmed.
 - Sustained 50,000-order daily capacity remains unverified.
 - Legacy orders without a delivery destination cannot provide delivery-leg ETA.
 - Official evaluator results and live bonus scoring remain pending.
-- B1 and B2 passed targeted local tests and initial live D14 probes. Recheck release readiness after pending-slot correction.
+- B1 and B2 passed targeted local tests and live D14 probes. Official bonus scoring remains pending.
 - Local Docker execution remains unavailable; remote CI passed.
 - Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
 - Two additional genuine commit days and owner code walkthrough remain outstanding.
 
 ## Next action
 
-Publish the verified D14 backend changes, verify the existing Railway deployment and run the live dispatch workload and bonus checks. Complete submission verification and owner walkthrough separately.
+Complete submission verification and the owner walkthrough. Maintain the existing live deployment through the competition window.
 
 Do not begin Task 10 without owner authorization.

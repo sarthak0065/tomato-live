@@ -5,7 +5,7 @@ Source: the five owner-supplied competition screenshots, transcribed in [SPEC.md
 
 ## Latest release audit - 24 December 2026
 
-Historical verified commit: `19d498d`. CI #18 passed. Latest published UI commit: `a3fa6ae`; verification pending.
+Verified D14 application commit: `e686d43`. Initial and corrected D14 [CI and Docker smoke](https://github.com/sarthak0065/tomato-live/actions/runs/51635619542) passed.
 
 Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 
@@ -14,14 +14,14 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 | O1, O2 | Deployed API, persistent PostGIS and asynchronous dispatch worker | Operational; sustained daily capacity unverified |
 | M1 | Missing and invalid JWT rejected with HTTP 401 | Live smoke passed |
 | M2 | Completed order lifecycle through live simulator | Sampled live verification passed |
-| M3 | 100 moving riders and 10801 pings in completed 300-order run | Live functional verification passed |
-| M4 | 300/300 delivered; zero observed duplicate assignments or capacity violations | Correctness passed; 120-second target not demonstrated |
+| M3 | 100 moving riders and 2317 accepted pings in final 300-order run | Live functional verification passed |
+| M4 | 300/300 assignments within 114.493 s of workload start; zero observed duplicate assignments or capacity violations | Live 120-second assignment-window target demonstrated |
 | M5 | Sampled live SSE tracking verified | Destination-aware ETA implemented; live workflow owner-confirmed |
 | M6 | Signed payments exercised by simulator; unsigned webhook rejected with HTTP 400 | Live smoke passed |
 | M7 | Both support questions verified using configured live LLM | Live smoke passed |
 | G1 | Real PostgreSQL concurrency regression tests passed | Local verification passed |
 | G2 | 200/200 delivered with 100 moving riders | Live functional verification passed |
-| B1, B2 | D14 geographic route pairing and demand/availability-aware assignment | Implemented; final local and live checks recorded below |
+| B1, B2 | D14 geographic route pairing and demand/availability-aware assignment | Local and live probes passed; official scoring pending |
 | B3 | Rate limiting deployed; local quota and contention regressions passed | Live HTTP 429 observed; official bonus scoring pending |
 | SUB1, SUB2 | Owner code review and walkthrough | Pending |
 | SUB3 | Public repository; genuine commits on 22, 23 and 24 December | Two additional commit days required |
@@ -36,6 +36,7 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 | G2-shaped, 100 riders | 200/200 | 12.368 s | 19.204 s | 350.065 s |
 | M4-shaped, 100 riders | 300/300 | 13.982 s | 22.809 s | 543.884 s |
 | Latest four-worker run | 300/300 | 28.245 s | 77.302 s | 584.286 s |
+| Final D14, 100 riders | 300/300 | 6.517 s | 8.604 s | 125.516 s |
 
 All three completed runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; the root cause remains unconfirmed.
 
@@ -43,11 +44,11 @@ The historical live simulator serialized creation, retries, payment and READY tr
 
 D14 initial live commit `3b1086b` passed readiness and isolated live checks for B1 (two simultaneous accepted compatible orders on the same rider), B2 (three READY orders spread across both one-slot riders and delivered) and B3 (40 invalid requests received 429, legitimate customer read 200). The first 300-order client attempt aborted before READY; a bounded retry delivered 300/300 in 154.025 s, 244 assignments within 120 s, submission 111.045 s, last acceptance 146.787 s, delivery window 147.999 s, p95 59.714 s and maximum 80.556 s, zero observed invariant violations and live AI/SSE verified. The concentration of pending offers prompted two additional failing-then-passing local regressions and a free-slot recheck under rider lock. Final performance verification follows publication of that correction.
 
-The local 300-order integration benchmark passed within 120 seconds. This must not be presented as deployed performance evidence.
+The final corrected live commit `e686d43` passed with 110-second scheduled submissions, actual READY submission window 111.136 s, assignment window 114.493 s (300/300 within 120 s), and delivery window 115.540 s. Full elapsed including setup was 125.516 s. The run accepted 2,317 rider pings, observed zero duplicate assignments and capacity violations and verified live AI and SSE. Final isolated B1 and B2 probes passed; B3 returned 36 HTTP 401 and four HTTP 429 across 40 invalid requests, with the subsequent legitimate order read returning 200. The local 300-order integration benchmark also passed; these are separate local and deployed measurements.
 
 ### Release conclusion
 
-The application is deployed and functional under the completed smoke and simulator checks. Official evaluator results, live bonus scoring, the performance target, complete owner walkthrough and five-day commit requirement remain outstanding.
+The application is deployed and functional under the completed smoke and simulator checks, including the 120-second assignment window. Official evaluator results, live bonus scoring, sustained daily capacity, complete owner walkthrough and the five-day commit requirement remain outstanding.
 
 Historical sections below describe evidence at the time of their execution. This latest release audit supersedes outdated pending statuses.
 

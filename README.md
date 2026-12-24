@@ -10,9 +10,9 @@ A full-stack engineering competition project for food delivery dispatch, real-ti
 - Readiness: https://tomato-live-production-4fdab5ba.up.railway.app/ready
 - Repository: https://github.com/sarthak0065/tomato-live
 - Deployment: Railway, Node.js 22, persistent PostgreSQL 15/PostGIS 3.5.
-- Verified application commit: `19d498d (historical verified release)`.
-- GitHub Actions CI #18 passed.
-- Local full regression: 232/232 passed; subsequent backend unit tests: 86/86; frontend tracking tests: 18/18.
+- Verified application commit: `e686d43` (D14 pending-slot correction).
+- D14 initial [GitHub Actions CI and Docker smoke](https://github.com/sarthak0065/tomato-live/actions/runs/51633235672) and [corrected release CI and Docker smoke](https://github.com/sarthak0065/tomato-live/actions/runs/51635619542) passed.
+- Local full regression: 260/260 passed, including the new dispatch selection tests.
 - Type checking, lint, build and Git diff checks passed.
 - Live AI support: OpenRouter with NVIDIA Nemotron, both support questions verified through the simulator.
 - Test credentials: generated through the documented evaluator actor endpoint. Secrets are supplied through environment configuration.
@@ -38,15 +38,15 @@ A full-stack engineering competition project for food delivery dispatch, real-ti
 
 - Local dispatch: 300/300 assignments in 120 seconds; p95 836.1 ms.
 - Local tracking: 100 concurrent streams; 1000/1000 ordered events; p95 551.0 ms.
-- Live four-worker benchmark: 300/300 delivered, 100 riders, 11429 pings and zero observed duplicate assignments or capacity violations.
-- Live elapsed time: 584.286 seconds; assignment p95: 28.245 seconds.
-- Production worker concurrency restored to 1. The live 120-second target remains unmet.
+- Final live D14 benchmark: 100 riders, 300/300 accepted within 114.493 seconds, 300/300 delivered within 115.540 seconds of workload start, with 2,317 pings and zero observed duplicate assignments or capacity violations.
+- READY submission window 111.136 s (110 s scheduled pacing); READY-to-accept p95 6.517 s, maximum 8.604 s; full elapsed including initialization 125.516 s. Live AI and sampled SSE verified. Production worker concurrency remains 1.
+- Final live B1/B2/B3 probes passed: two compatible orders assigned to one rider, three surge orders distributed across two one-slot riders, and 40 invalid requests returned 36 HTTP 401 and four HTTP 429 while a legitimate order read returned 200.
 - Dashboard visual checks: desktop 6/6 and mobile 8/8, owner-confirmed.
 - Latest published UI commit: a3fa6ae; CI and deployment verification pending.
 
 ### Known limitations
 
-- The local M4 integration benchmark assigned 300/300 orders in 120 seconds, but the live simulator did not demonstrate the 120-second performance target.
+- Both the local integration workload and final public HTTP run assigned 300/300 orders within the 120-second workload window. Full external run duration includes initialization and exceeds 120 seconds; official evaluator performance remains unverified.
 - An earlier live 300-order attempt failed with a fetch error. The retry completed; the original failure's root cause remains unconfirmed.
 - Live READY-to-accept latency includes network and simulator scheduling overhead.
 - Sustained capacity of 50,000 orders per day has not been established.
