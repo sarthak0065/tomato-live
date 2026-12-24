@@ -149,7 +149,7 @@ export default function Lifecycle({ order }: { order: KnownOrder }) {
         </button>
       )}
       {notice && (
-        <p role="status" className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+        <p role="status" className="rounded-md bg-slate-50 p-2.5 text-sm text-slate-700">
           {notice}
         </p>
       )}

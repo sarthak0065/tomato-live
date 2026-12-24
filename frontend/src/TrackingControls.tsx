@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { backend, errorMessage } from './api';
 import { useWorkspace } from './workspace';
 import type { KnownOrder } from './workspace';
@@ -58,7 +58,7 @@ export default function TrackingControls({
       {error && <ErrorNotice message={error} />}
 
       {notice && (
-        <p role="status" className="mb-3 text-sm text-emerald-700">
+        <p role="status" className="mb-2 text-sm text-emerald-700">
           {notice}
         </p>
       )}

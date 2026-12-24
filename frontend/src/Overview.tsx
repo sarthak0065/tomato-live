@@ -1,4 +1,4 @@
-﻿import { Package, Truck, CheckCircle2, Activity, Play } from 'lucide-react';
+import { Package, Truck, CheckCircle2, Activity, Play } from 'lucide-react';
 import { useWorkspace } from './workspace';
 import { Panel, ErrorNotice, EmptyState, StatusBadge, primaryButton } from './ui';
 
@@ -13,25 +13,25 @@ export default function Overview() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div key={label} className="rounded-lg border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-slate-500">{label}</span>
-              <Icon size={20} className="text-red-600" />
+              <Icon size={17} className="text-red-600" />
             </div>
-            <p className="mt-4 text-3xl font-semibold tracking-tight">{value}</p>
-            <p className="mt-2 text-xs text-slate-400">Current workspace</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+            <p className="mt-1 text-xs text-slate-500">Current workspace</p>
           </div>
         ))}
       </div>
 
       <Panel title="Interactive demo" description="Explore the real delivery workflow using isolated demo actors.">
-        <div className="space-y-4">
+        <div className="space-y-3">
           {error && <ErrorNotice message={error} />}
           {session ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
               Demo session initialized. {session.customers.length} customer, {session.restaurants.length} restaurant and {session.riders.length} riders are ready.
               Open Orders to begin.
             </div>
@@ -62,7 +62,7 @@ export default function Overview() {
         ) : (
           <div className="divide-y divide-slate-100">
             {orders.slice(0, 5).map(order => (
-              <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <div>
                   <p className="font-mono text-sm font-medium">{order.id.slice(0, 8)}</p>
                   <p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString()}</p>

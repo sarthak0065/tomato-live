@@ -76,13 +76,13 @@ export default function Orders() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {error && <ErrorNotice message={error} />}
 
       <Panel title="Create delivery order" description="Submit a real order using the demo customer and restaurant.">
-        <form onSubmit={create} className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <label className="space-y-2 text-sm font-medium">
+        <form onSubmit={create} className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="space-y-1.5 text-sm font-medium">
               Order total (INR)
               <input
                 className={inputClass}
@@ -95,7 +95,7 @@ export default function Orders() {
                 required
               />
             </label>
-            <label className="space-y-2 text-sm font-medium">
+            <label className="space-y-1.5 text-sm font-medium">
               Delivery latitude
               <input
                 className={inputClass}
@@ -109,7 +109,7 @@ export default function Orders() {
                 required
               />
             </label>
-            <label className="space-y-2 text-sm font-medium">
+            <label className="space-y-1.5 text-sm font-medium">
               Delivery longitude
               <input
                 className={inputClass}
@@ -137,7 +137,7 @@ export default function Orders() {
           title={`Manage order ${order.id.slice(0, 8)}`}
           description="Perform authorized restaurant and rider operations."
         >
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-medium">Current status</span>
             <StatusBadge status={order.status} />
           </div>
@@ -153,19 +153,19 @@ export default function Orders() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 text-slate-500">
                 <tr>
-                  <th className="p-3 font-medium">Order ID</th>
-                  <th className="p-3 font-medium">Total</th>
-                  <th className="p-3 font-medium">Status</th>
-                  <th className="p-3 font-medium">Action</th>
+                  <th className="p-2 font-medium">Order ID</th>
+                  <th className="p-2 font-medium">Total</th>
+                  <th className="p-2 font-medium">Status</th>
+                  <th className="p-2 font-medium">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {orders.map(order => (
                   <tr key={order.id}>
-                    <td className="p-3 font-mono text-xs" title={order.id}>{order.id}</td>
-                    <td className="whitespace-nowrap p-3 font-medium">INR {order.total}</td>
-                    <td className="p-3"><StatusBadge status={order.status} /></td>
-                    <td className="p-3">
+                    <td className="p-2 font-mono text-xs" title={order.id}>{order.id}</td>
+                    <td className="whitespace-nowrap p-2 font-medium">INR {order.total}</td>
+                    <td className="p-2"><StatusBadge status={order.status} /></td>
+                    <td className="p-2">
                       <button
                         className={secondaryButton}
                         disabled={busy}

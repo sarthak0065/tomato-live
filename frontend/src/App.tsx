@@ -41,13 +41,13 @@ export default function App() {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex h-20 items-center gap-3 px-6">
-          <div className="rounded-xl bg-red-600 p-2.5 text-white">
-            <Truck size={23} />
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-56 flex-col border-r border-slate-200 bg-white transition-transform lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex h-16 items-center gap-2.5 px-4">
+          <div className="rounded-lg bg-red-600 p-2 text-white">
+            <Truck size={20} />
           </div>
           <div>
-            <div className="text-xl font-bold tracking-tight">
+            <div className="text-lg font-bold tracking-tight">
               Tomato<span className="text-red-600">Live</span>
             </div>
             <div className="text-xs text-slate-500">
@@ -63,8 +63,8 @@ export default function App() {
           </button>
         </div>
 
-        <nav aria-label="Main navigation" className="space-y-1 px-3 py-5">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-slate-400">
+        <nav aria-label="Main navigation" className="space-y-1 px-3 py-3">
+          <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-widest text-slate-400">
             Workspace
           </p>
           {navigation.map(item => (
@@ -75,20 +75,20 @@ export default function App() {
                 setPage(item.id);
                 setMenuOpen(false);
               }}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-medium transition-colors ${page === item.id ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-100'}`}
+              className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${page === item.id ? 'bg-red-50 text-red-700' : 'text-slate-600 hover:bg-slate-100'}`}
             >
-              <item.icon size={19} />
+              <item.icon size={17} />
               {item.label}
             </button>
           ))}
         </nav>
 
-        <div className="mt-auto border-t border-slate-200 p-4">
+        <div className="mt-auto border-t border-slate-200 p-3">
           <a
             href="/docs"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-3 rounded-lg px-2 py-3 text-sm text-slate-600 hover:bg-slate-50"
+            className="flex items-center gap-2 rounded-md px-2 py-2.5 text-sm text-slate-600 hover:bg-slate-50"
           >
             <BookOpen size={18} />
             API documentation
@@ -100,8 +100,8 @@ export default function App() {
         </div>
       </aside>
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-5 lg:px-8">
+      <div className="lg:pl-56">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:px-6">
           <button
             className="lg:hidden"
             aria-label="Open navigation"
@@ -120,12 +120,12 @@ export default function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1600px] p-5 lg:p-8">
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight">
+        <main className="mx-auto max-w-[1440px] p-4 lg:p-6">
+          <div className="mb-5">
+            <h1 className="text-2xl font-semibold tracking-tight">
               {active.label}
             </h1>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-500">
               {descriptions[page]}
             </p>
           </div>

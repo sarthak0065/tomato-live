@@ -123,13 +123,13 @@ export default function TrackingMap({
   ]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200">
+    <div className="overflow-hidden rounded-lg border border-slate-200">
       <div
         ref={container}
-        className="relative z-0 h-[420px] w-full bg-slate-100"
+        className="relative z-0 h-[280px] sm:h-[340px] w-full bg-slate-100"
         aria-label="Delivery tracking map"
       />
-      <div className="flex flex-wrap gap-5 border-t border-slate-200 bg-white p-4 text-xs text-slate-600">
+      <div className="flex flex-wrap gap-3 border-t border-slate-200 bg-white p-3 text-xs text-slate-600">
         <span className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-blue-600" />
           Rider last reported position

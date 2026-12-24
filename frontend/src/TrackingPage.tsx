@@ -75,7 +75,7 @@ export default function Tracking() {
         : `${Math.ceil(eta / 60)} min`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Panel title="Track an order">
         <label htmlFor="tracking-order" className="mb-2 block text-xs font-medium text-slate-600">
           Select order
@@ -94,7 +94,7 @@ export default function Tracking() {
           ))}
         </select>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <StatusBadge status={status} />
 
           <span role="status" className={`flex items-center gap-2 text-xs font-medium ${
@@ -118,10 +118,10 @@ export default function Tracking() {
         )}
       </Panel>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Panel title="Estimated arrival">
-          <Clock size={20} className="mb-2 text-red-600" />
-          <p className="text-2xl font-bold">{etaText}</p>
+          <Clock size={17} className="mb-1.5 text-red-600" />
+          <p className="text-xl font-semibold">{etaText}</p>
           <p className="mt-1 text-xs text-slate-500">
             {status === 'PICKED_UP'
               ? 'Customer delivery'
@@ -132,8 +132,8 @@ export default function Tracking() {
         </Panel>
 
         <Panel title="Assigned rider">
-          <Truck size={20} className="mb-2 text-blue-600" />
-          <p className="text-xl font-bold">
+          <Truck size={17} className="mb-1.5 text-blue-600" />
+          <p className="text-lg font-semibold">
             {current ? (current.rider_id?.slice(0, 8) ?? 'None') : 'Unknown'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -142,8 +142,8 @@ export default function Tracking() {
         </Panel>
 
         <Panel title="Last tracking update">
-          <MapPin size={20} className="mb-2 text-emerald-600" />
-          <p className="text-xl font-bold">
+          <MapPin size={17} className="mb-1.5 text-emerald-600" />
+          <p className="text-lg font-semibold">
             {age === null ? 'Waiting' : `${age}s ago`}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -188,7 +188,7 @@ export default function Tracking() {
             Waiting for tracking events...
           </p>
         ) : (
-          <div className="max-h-80 space-y-2 overflow-y-auto">
+          <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {events
               .filter(event =>
                 event.payload.order_id === selected.id
@@ -196,7 +196,7 @@ export default function Tracking() {
               .map(event => (
                 <div
                   key={event.sequence}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3"
+                  className="flex items-center justify-between gap-2 rounded-md border border-slate-100 p-2.5"
                 >
                   <div>
                     <p className="text-sm font-semibold capitalize">

@@ -122,7 +122,7 @@ export default function SupportPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <Panel
         title="AI customer support"
         description="Ask questions about your order using live backend data."
@@ -149,7 +149,7 @@ export default function SupportPage() {
           ))}
         </select>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {suggestions.map(text => (
             <button
               key={text}
@@ -167,12 +167,12 @@ export default function SupportPage() {
         <div
           ref={conversationRef}
           aria-live="polite"
-          className="min-h-64 max-h-[560px] space-y-5 overflow-y-auto p-1"
+          className="min-h-48 max-h-[440px] space-y-4 overflow-y-auto p-1"
         >
           {messages.length === 0 && (
-            <div className="py-12 text-center">
-              <Bot size={36}
-                className="mx-auto mb-3 text-red-500" />
+            <div className="py-8 text-center">
+              <Bot size={28}
+                className="mx-auto mb-2 text-red-500" />
               <p className="font-semibold">
                 How can we help with your order?
               </p>
@@ -183,20 +183,20 @@ export default function SupportPage() {
           )}
 
           {messages.map(item => (
-            <div key={item.id} className="space-y-4">
-              <div className="flex justify-end gap-3">
-                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white">
+            <div key={item.id} className="space-y-3">
+              <div className="flex justify-end gap-2">
+                <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">
                   {item.question}
                 </div>
                 <User size={20}
                   className="mt-2 shrink-0 text-slate-500" />
               </div>
 
-              <div className="flex items-start gap-3">
-                <Bot size={24}
+              <div className="flex items-start gap-2">
+                <Bot size={20}
                   className="mt-2 shrink-0 text-red-600" />
 
-                <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
                   {item.error ? (
                     <ErrorNotice message={item.error} />
                   ) : item.answer ? (
@@ -205,7 +205,7 @@ export default function SupportPage() {
                         {item.answer.answer}
                       </p>
 
-                      <div className="mt-4 flex flex-wrap gap-2">
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <StatusBadge status={item.answer.status} />
                       </div>
 
@@ -252,7 +252,7 @@ export default function SupportPage() {
         </div>
 
         <form onSubmit={submit}
-          className="mt-5 border-t border-slate-200 pt-4">
+          className="mt-4 border-t border-slate-200 pt-3">
           <label htmlFor="support-question"
             className="sr-only">
             Your question
@@ -261,7 +261,7 @@ export default function SupportPage() {
           <textarea
             id="support-question"
             className={inputClass}
-            rows={3}
+            rows={2}
             maxLength={1000}
             value={question}
             disabled={busy}
