@@ -24,7 +24,7 @@ async function lockOrder(client: PoolClient, id: string) {
 // Nearby route pairing and surge use current persisted commitments. Distance remains
 // decisive outside the 250 m preference envelope. Exclude riders tried this round.
 async function dispatchCandidates(pool: Pool, job: Job, radius: number) {
-  return (await pool.query<{ rider_id: string }>(`WITH target AS (
+  return (await pool.query<{ rider_id: string; free_slot: boolean }>(`WITH target AS (
     SELECT o.restaurant_id,o.delivery_position,a.pickup_position AS origin,clock_timestamp() AS checked_at
     FROM orders o JOIN actors a ON a.id=o.restaurant_id WHERE o.id=$1 AND a.pickup_position IS NOT NULL
   ), candidates AS (
@@ -49,21 +49,27 @@ async function dispatchCandidates(pool: Pool, job: Job, radius: number) {
         AND NOT EXISTS(SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.state='PENDING' AND f.expires_at>t.checked_at))
       > COALESCE((SELECT sum(GREATEST(0,capacity-active_count-pending_count)) FROM candidates),0) AS surge
   ), untried AS (
-    SELECT c.*,min(distance_m) OVER () AS nearest FROM candidates c
+    SELECT c.*,capacity-active_count-pending_count AS free_slots FROM candidates c
     WHERE NOT EXISTS(SELECT 1 FROM offers f WHERE f.order_id=$1 AND f.dispatch_round=$3 AND f.rider_id=c.rider_id)
-  ) SELECT rider_id FROM untried CROSS JOIN pressure ORDER BY
-    CASE WHEN distance_m<=nearest+250 AND capacity>active_count+pending_count
+  ), ranked AS (
+    SELECT *,COALESCE(min(distance_m) FILTER (WHERE free_slots>0) OVER (),min(distance_m) OVER ()) AS nearest,
+      count(*) OVER () AS candidates_count FROM untried
+  ) SELECT rider_id,free_slots>0 AS free_slot FROM ranked CROSS JOIN pressure
+    WHERE free_slots>0 OR candidates_count=1 ORDER BY
+    CASE WHEN distance_m<=nearest+250 AND free_slots>0
       AND active_count+pending_count=1 AND compatible_count=1 THEN 0 ELSE 1 END,
-    CASE WHEN surge AND distance_m<=nearest+250 AND capacity>active_count+pending_count THEN 0 ELSE 1 END,
+    CASE WHEN surge AND distance_m<=nearest+250 THEN -free_slots ELSE 0 END,
     distance_m,rider_id`, [job.order_id,radius,job.dispatch_round])).rows;
 }
 
-async function riderStillEligible(client: PoolClient, orderId: string, riderId: string, radius: number) {
+async function riderStillEligible(client: PoolClient, orderId: string, riderId: string, radius: number, freeSlot: boolean) {
   const result = await client.query(`SELECT 1 FROM orders o JOIN actors a ON a.id=o.restaurant_id
     JOIN riders r ON r.actor_id=$2 JOIN rider_positions p ON p.rider_id=r.actor_id
     WHERE o.id=$1 AND p.last_seen>clock_timestamp()-interval '60 seconds'
       AND ST_DWithin(p.position,a.pickup_position,$3)
-      AND (SELECT count(*) FROM assignments s WHERE s.rider_id=r.actor_id AND s.active)<r.capacity`, [orderId,riderId,radius]);
+      AND (SELECT count(*) FROM assignments s WHERE s.rider_id=r.actor_id AND s.active)
+        + CASE WHEN $4::boolean THEN (SELECT count(*) FROM offers f WHERE f.rider_id=r.actor_id
+          AND f.state='PENDING' AND f.expires_at>clock_timestamp()) ELSE 0 END < r.capacity`, [orderId,riderId,radius,freeSlot]);
   return result.rowCount === 1;
 }
 async function eligibleOrder(client: PoolClient, order: DispatchOrder | undefined) {
@@ -132,7 +138,7 @@ export class DispatchService {
         const available = await eligibleOrder(client, order);
         if (!await lockFence(client, job)) return true;
         if (!available) { await complete(client, job); return true; }
-        const eligible = await riderStillEligible(client, job.order_id, candidate.rider_id, this.radiusMeters);
+        const eligible = await riderStillEligible(client, job.order_id, candidate.rider_id, this.radiusMeters, candidate.free_slot);
         if (!eligible) return false;
         const offer = (await client.query<Offer>(`WITH ts AS (SELECT clock_timestamp() AS now)
           INSERT INTO offers(order_id,rider_id,created_at,expires_at,dispatch_round)

@@ -72,8 +72,16 @@ class Http {
     const headers = new Headers(extra);
     if (actor) headers.set('Authorization', `Bearer ${actor.token}`);
     if (body !== undefined || raw !== undefined) headers.set('Content-Type', 'application/json');
-    const response = await fetch(this.url + path, { method: body !== undefined || raw !== undefined ? 'POST' : 'GET', headers,
-      body: raw ?? (body === undefined ? null : JSON.stringify(body)), redirect: 'error', signal: AbortSignal.any([this.signal, AbortSignal.timeout(30_000)]) });
+    let response: Response;
+    try {
+      response = await fetch(this.url + path, { method: body !== undefined || raw !== undefined ? 'POST' : 'GET', headers,
+        body: raw ?? (body === undefined ? null : JSON.stringify(body)), redirect: 'error', signal: AbortSignal.any([this.signal, AbortSignal.timeout(30_000)]) });
+    } catch (error) {
+      if (this.signal.aborted) throw error;
+      const cause = error instanceof Error ? error.cause : undefined;
+      const code = typeof cause === 'object' && cause !== null && 'code' in cause ? String(cause.code) : 'no code';
+      throw new Error(`${path} request failed (${error instanceof Error ? error.name : 'unknown'}, ${code})`);
+    }
     if (response.status !== expected) { await response.body?.cancel(); throw new Error(`${path} returned ${response.status}, expected ${expected}`); }
     return schema.parse(await response.json());
   }
@@ -154,8 +162,8 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
     background.push(work().catch(error => { if (!controller.signal.aborted) { backgroundError = error; controller.abort(); } }));
   };
   const batch = async (riders: Rider[], work: (who: Rider, index: number) => Promise<void>) => {
-    for (let i = 0; i < riders.length; i += 32) {
-      await Promise.all(riders.slice(i, i + 32).map((who, index) => work(who, i + index)));
+    for (let i = 0; i < riders.length; i += 16) {
+      await Promise.all(riders.slice(i, i + 16).map((who, index) => work(who, i + index)));
     }
   };
   try {
@@ -283,9 +291,11 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
     for (let i = 0; i < options.orders; i++) {
       const due = submissionStart + i * options.durationMs / options.orders;
       await sleep(Math.max(0, due - performance.now()), undefined, { signal });
-      while (submissions.size >= 8) await Promise.race(submissions);
+      while (submissions.size >= 6) await Promise.race(submissions);
       if (signal.aborted) throw signal.reason;
-      const work = submit(i).catch(error => { backgroundError = error; controller.abort(); }).finally(() => submissions.delete(work));
+      const work = submit(i).catch(error => {
+        if (!controller.signal.aborted) { backgroundError = error; controller.abort(); }
+      }).finally(() => submissions.delete(work));
       submissions.add(work); background.push(work);
     }
     await Promise.all(submissions);

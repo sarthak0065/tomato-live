@@ -4,7 +4,7 @@ Updated 24 Dec 2026.
 
 ## Current task
 
-Remaining competition requirements under owner authorization. D14 route pairing, surge and revised HTTP simulator implemented; fresh complete local regression 258/258 passed, including the 300-order/120-second dispatch integration case. Type checking, lint and build passed. Publication and live verification of this delta remain pending.
+Remaining competition requirements under owner authorization. D14 initial commit `3b1086b` deployed successfully; B1–B3 live checks passed. The revised client delivered 300/300 in 154.025 seconds, with 244 assignments within 120 seconds. Pending-slot concentration correction passed five focused regressions and final 260/260 local suite, including the 300-order/120-second integration case. Type checking, lint and build passed. Final live performance verification awaits publication.
 
 ## Completed
 
@@ -102,7 +102,7 @@ Remaining competition requirements under owner authorization. D14 route pairing,
 - Sustained 50,000-order daily capacity remains unverified.
 - Legacy orders without a delivery destination cannot provide delivery-leg ETA.
 - Official evaluator results and live bonus scoring remain pending.
-- B1 and B2 pass targeted local real PostgreSQL tests under D14; live evidence pending.
+- B1 and B2 passed targeted local tests and initial live D14 probes. Recheck release readiness after pending-slot correction.
 - Local Docker execution remains unavailable; remote CI passed.
 - Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
 - Two additional genuine commit days and owner code walkthrough remain outstanding.

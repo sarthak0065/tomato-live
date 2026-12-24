@@ -129,6 +129,28 @@ describe('durable dispatch and acceptance', () => {
     expect((await pending(second))?.rider_id).toBe(other!.id);
     await checkSafe();
   });
+
+  it('avoids concentrating pending offers on one rider even before surge', async () => {
+    const actors = await seed(3,1); const service = dispatcher();
+    const [closest,other,farther] = actors.riders;
+    await updateRiderLocation(pool,principal(other!.id),other!.id,{lat:near.lat+0.0005,lng:near.lng});
+    await updateRiderLocation(pool,principal(farther!.id),farther!.id,{lat:near.lat+0.001,lng:near.lng});
+    const first=await ready(actors),second=await ready(actors);
+    await service.runOnce(); await service.runOnce();
+    expect((await pending(first))?.rider_id).toBe(closest!.id);
+    expect((await pending(second))?.rider_id).toBe(other!.id);
+  });
+
+  it('prefers more remaining nearby slots specifically under surge', async () => {
+    const actors = await seed(2,1); const service = dispatcher();
+    const [closest,other] = actors.riders;
+    await pool.query('UPDATE riders SET capacity=2 WHERE actor_id=$1',[other!.id]);
+    await updateRiderLocation(pool,principal(other!.id),other!.id,{lat:near.lat+0.0005,lng:near.lng});
+    const first=await ready(actors); await ready(actors); await ready(actors); await ready(actors);
+    await service.runOnce();
+    expect((await pending(first))?.rider_id).toBe(other!.id);
+    expect(closest!.id).not.toBe(other!.id);
+  });
   it('offers nearest eligible rider, accepts once, records assignment event and fences its jobs', async () => {
     const actors = await seed(4);
     const [nearRider, farther, silent, distant] = actors.riders;

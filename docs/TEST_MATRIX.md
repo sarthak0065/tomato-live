@@ -52,9 +52,10 @@ The historical test records below remain unchanged. This section supersedes thei
 | --- | --- |
 | B1, M4, G1 | Real PostgreSQL same-restaurant/two nearby destinations, preferential offer on an already assigned rider, concurrent active assignments within capacity, and subsequent incompatible order assigned elsewhere. |
 | B2, M4, G1 | Actual three READY orders and two fresh one-slot riders; the second offer goes to spare nearby capacity under surge. |
+| B2, M4, G1 | Two READY orders and three one-slot riders with no surge verify that pending offers do not concentrate on the nearest rider. Four READY orders and asymmetric one-/two-slot riders verify surge-specific preference for greater spare capacity. |
 | M4, G2 | HTTP simulator uses bounded concurrent paced orders, independent rider polling and separate submission, assignment and delivery windows. Existing 300-order integration race workload remains. |
 
-Both B1/B2 tests reproduced the missing behavior before implementation and passed afterward. Focused dispatch/simulator verification passed 3/3; complete suite 258/258, typecheck, lint and build passed. Live D14 verification remains separate.
+Both B1/B2 tests reproduced the missing behavior before implementation and passed afterward. Focused dispatch/simulator verification passed 3/3; complete suite 258/258 passed. The pending-slot correction added two red/green cases; focused 5/5 passed. First complete rerun had a simulator timeout (259/260); isolated simulator passed and the following complete suite passed 260/260, with typecheck, lint and build passing. Initial live B1/B2/B3 evidence and the 300-order benchmark are recorded in the evaluator audit.
 
 ## Task 1 foundation verification
 
