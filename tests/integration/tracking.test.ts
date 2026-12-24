@@ -206,3 +206,94 @@ describe('local SSE load verification',()=>{
     }finally{clearInterval(sampler);}
   },45000);
 });
+
+describe('Delivery-leg ETA (M5)', () => {
+  it('switches from pickup ETA to delivery ETA and preserves freshness rules', async () => {
+    const actors = await new EvalActorService(pool, jwt).seed({
+      riders: 1, restaurants: 1, customers: 2,
+      near: origin, rider_capacity: 2,
+    });
+    const rider = actors.riders[0]!;
+    const restaurant = actors.restaurants[0]!;
+    const customer = actors.customers[0]!;
+    const other = actors.customers[1]!;
+    const id = (await service.create(
+      { id: customer.id, role: 'customer' },
+      randomUUID(),
+      {
+        restaurant_id: restaurant.id,
+        total: '10',
+        delivery_location: { lat: 0, lng: 0.005 },
+      },
+    )).body.id;
+    const f = { id, rider, restaurant, customer, other };
+
+    await ready(f);
+    await assigned(f);
+
+    const { url } = await start();
+    const stream = await open(url, id, customer.token);
+
+    expect(await stream.next()).toMatchObject({
+      id: '4', event: 'snapshot',
+      data: { status: 'READY', eta_seconds: 17 },
+    });
+
+    await service.changeStatus(
+      { id: rider.id, role: 'rider' },
+      id, { status: 'PICKED_UP' },
+    );
+
+    expect(await stream.next()).toMatchObject({
+      id: '5', event: 'status',
+      data: { status: 'PICKED_UP', eta_seconds: 65 },
+    });
+
+    await location(f, 0.004);
+
+    expect(await stream.next()).toMatchObject({
+      id: '6', event: 'location',
+      data: { status: 'PICKED_UP', eta_seconds: 17 },
+    });
+
+    const snapshot = await open(url, id, customer.token);
+    expect(await snapshot.next()).toMatchObject({
+      id: '6', event: 'snapshot',
+      data: { status: 'PICKED_UP', eta_seconds: 17 },
+    });
+    snapshot.close();
+
+    await pool.query(
+      "UPDATE rider_positions SET last_seen=clock_timestamp()-interval '61 seconds' WHERE rider_id=$1",
+      [rider.id],
+    );
+
+    const stale = await open(url, id, customer.token);
+    expect(await stale.next()).toMatchObject({
+      data: { status: 'PICKED_UP', eta_seconds: null },
+    });
+    stale.close();
+
+    await location(f, 0.005);
+
+    expect(await stream.next()).toMatchObject({
+      id: '7', event: 'location',
+      data: { status: 'PICKED_UP', eta_seconds: 0 },
+    });
+
+    await service.changeStatus(
+      { id: rider.id, role: 'rider' },
+      id, { status: 'DELIVERED' },
+    );
+
+    expect(await stream.next()).toMatchObject({
+      id: '8', event: 'status',
+      data: {
+        status: 'DELIVERED',
+        rider_id: null,
+        location: null,
+        eta_seconds: 0,
+      },
+    });
+  });
+});

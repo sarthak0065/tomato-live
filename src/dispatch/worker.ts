@@ -3,7 +3,8 @@ import type { DispatchService } from './service.js';
 
 interface WorkerMaintenance { run: () => Promise<unknown>; onError: () => void; intervalMs?: number }
 
-export function startDispatchWorker(service: DispatchService, onError: () => void, maintenance?: WorkerMaintenance): { stop: () => Promise<void> } {
+export function startDispatchWorker(service: DispatchService, onError: () => void, maintenance?: WorkerMaintenance, concurrency = 1): { stop: () => Promise<void> } {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) throw new RangeError('Invalid dispatch worker concurrency');
   const controller = new AbortController();
   const run = async () => {
     while (!controller.signal.aborted) {
@@ -20,7 +21,7 @@ export function startDispatchWorker(service: DispatchService, onError: () => voi
       catch { if (!controller.signal.aborted) options.onError(); }
     }
   };
-  const running = run();
+  const running = Array.from({ length: concurrency }, () => run());
   const maintaining = maintenance ? maintain(maintenance) : Promise.resolve();
-  return { stop: async () => { controller.abort(); await Promise.all([running, maintaining]); } };
+  return { stop: async () => { controller.abort(); await Promise.all([...running, maintaining]); } };
 }

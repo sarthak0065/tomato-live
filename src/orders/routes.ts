@@ -50,7 +50,17 @@ export function registerOrderRoutes(app: FastifyInstance, options: OrderRouteOpt
     schema: {
       description: 'Create an order for the authenticated customer. An equivalent retry returns the original creation result.', security: [{ bearerAuth: [] }],
       headers: { type: 'object', required: ['idempotency-key'], properties: { 'idempotency-key': { type: 'string', minLength: 1, maxLength: 128 } } },
-      body: { type: 'object', additionalProperties: false, required: ['restaurant_id', 'total'], properties: { restaurant_id: { type: 'string', format: 'uuid' }, total: { anyOf: [{ type: 'number' }, { type: 'string' }] } } },
+      body: { type: 'object', additionalProperties: false, required: ['restaurant_id', 'total'], properties: { restaurant_id: { type: 'string', format: 'uuid' }, total: { anyOf: [{ type: 'number' }, { type: 'string' }] },
+        delivery_location: {
+          type: 'object',
+          description: 'Optional delivery destination for post-pickup ETA.',
+          additionalProperties: false,
+          required: ['lat', 'lng'],
+          properties: {
+            lat: { type: 'number', minimum: -90, maximum: 90 },
+            lng: { type: 'number', minimum: -180, maximum: 180 },
+          },
+        } } },
       response: { 201: orderResponse, ...errors },
     },
   }, async (request, reply) => {

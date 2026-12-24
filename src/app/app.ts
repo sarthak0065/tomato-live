@@ -1,5 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import swagger from '@fastify/swagger';
+import fastifyStatic from '@fastify/static';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import { ApiError, installErrorHandling } from './errors.js';
 import { loggerOptions } from './logger.js';
@@ -13,6 +16,7 @@ import { registerSupportRoutes, type SupportRouteOptions } from '../support/rout
 
 interface AppOptions {
   readiness: () => Promise<boolean>;
+  frontendRoot?: string;
   logLevel: string;
   logStream?: Writable;
   orders?: OrderRouteOptions;
@@ -61,5 +65,36 @@ export function buildApp(options: AppOptions): FastifyInstance {
     if (options.support) registerSupportRoutes(routes, options.support);
     routes.get('/docs', { schema: { hide: true } }, async () => routes.swagger());
   });
+  if (options.frontendRoot) {
+    const frontendRoot = options.frontendRoot;
+
+    app.register(async (frontend) => {
+      const index = await readFile(
+        join(frontendRoot, 'index.html'),
+        'utf8',
+      );
+
+      frontend.register(fastifyStatic, {
+        root: join(frontendRoot, 'assets'),
+        prefix: '/assets/',
+        index: false,
+        redirect: false,
+        dotfiles: 'deny',
+        schemaHide: true,
+        immutable: true,
+        maxAge: '1y',
+      });
+
+      frontend.get('/', {
+        schema: { hide: true },
+      }, async (_request, reply) => {
+        return reply
+          .header('Cache-Control', 'no-cache')
+          .type('text/html; charset=utf-8')
+          .send(index);
+      });
+    });
+  }
+
   return app;
 }

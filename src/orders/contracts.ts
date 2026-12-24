@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { coordinatesSchema } from '../riders/contracts.js';
 export { parseInput } from '../app/validation.js';
 import { orderStatuses } from './state.js';
 import { idSchema } from '../auth/principal.js';
@@ -20,6 +21,7 @@ export const totalSchema = z.union([z.number(), z.string()]).transform((value, c
 export const createOrderSchema = z.strictObject({
   restaurant_id: idSchema,
   total: totalSchema,
+  delivery_location: coordinatesSchema.optional(),
 });
 export const statusSchema = z.strictObject({ status: z.enum(orderStatuses) });
 export const paramsSchema = z.object({ id: idSchema });

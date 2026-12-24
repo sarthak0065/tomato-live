@@ -98,7 +98,10 @@ export class OrderService {
   async create(actor: Principal, keyInput: unknown, input: unknown): Promise<CreationResult> {
     const key = parseInput(keySchema, keyInput);
     const data = parseInput(createOrderSchema, input);
-    const digest = createHash('sha256').update(JSON.stringify([data.restaurant_id, data.total])).digest('hex');
+    const digestInput = data.delivery_location
+      ? [data.restaurant_id, data.total, data.delivery_location.lat, data.delivery_location.lng]
+      : [data.restaurant_id, data.total];
+    const digest = createHash('sha256').update(JSON.stringify(digestInput)).digest('hex');
     return this.transaction(async (client) => {
       // The persisted customer row serializes all creations for this actor, including absent keys.
       const principal = await this.authenticate(client, actor, true);
@@ -117,8 +120,8 @@ export class OrderService {
       const restaurant = await client.query("SELECT id FROM actors WHERE id=$1 AND role='restaurant'", [data.restaurant_id]);
       if (!restaurant.rowCount) throw new ApiError(404, 'RESTAURANT_NOT_FOUND', 'Restaurant not found');
       const inserted = await client.query<OrderRow>(
-        `INSERT INTO orders(customer_id,restaurant_id,total,tracking_sequence) VALUES ($1,$2,$3,1) RETURNING ${orderColumns}`,
-        [principal.id, data.restaurant_id, data.total],
+        `INSERT INTO orders(customer_id,restaurant_id,total,tracking_sequence,delivery_position) VALUES ($1,$2,$3,1,CASE WHEN $4::double precision IS NULL OR $5::double precision IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint($4::double precision,$5::double precision),4326)::geography END) RETURNING ${orderColumns}`,
+        [principal.id, data.restaurant_id, data.total, data.delivery_location?.lng ?? null, data.delivery_location?.lat ?? null],
       );
       const row = inserted.rows[0];
       if (!row) throw new Error('Order insert returned no row');

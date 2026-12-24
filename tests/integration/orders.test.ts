@@ -426,3 +426,65 @@ describe('Task 2 HTTP contract with explicit test authentication', () => {
     } finally { await owner.close(); await foreign.close(); }
   });
 });
+
+describe('Delivery destination contract (M5)', () => {
+  it('persists coordinates and preserves the original response contract', async () => {
+    const input = { ...payload(), delivery_location: { lat: 28.6, lng: 77.2 } };
+    const result = await service.create(customer, 'destination', input);
+    expect(result).toEqual({ statusCode: 201, body: { id: expect.any(String), status: 'PLACED', total: 12.5 } });
+    const row = await pool.query('SELECT ST_Y(delivery_position::geometry) AS lat, ST_X(delivery_position::geometry) AS lng FROM orders WHERE id=$1', [result.body.id]);
+    expect(row.rows[0]).toEqual({ lat: 28.6, lng: 77.2 });
+    expect(await service.create(customer, 'destination', { ...input, total: '12.50' })).toEqual(result);
+    for (const changed of [
+      payload(),
+      { ...input, delivery_location: { lat: 28.7, lng: 77.2 } },
+      { ...input, delivery_location: { lat: 28.6, lng: 77.3 } },
+    ]) {
+      await expect(service.create(customer, 'destination', changed)).rejects.toMatchObject({ statusCode: 409, code: 'IDEMPOTENCY_CONFLICT' });
+    }
+    expect(await counts()).toEqual({ orders: 1, keys: 1 });
+  });
+
+  it('rejects malformed destinations without creating orders', async () => {
+    for (const delivery_location of [
+      null, {}, { lat: 91, lng: 0 }, { lat: -91, lng: 0 },
+      { lat: 0, lng: 181 }, { lat: 0, lng: -181 },
+      { lat: '28.6', lng: 77.2 }, { lat: 0 },
+      { lat: 0, lng: 0, extra: true },
+    ]) {
+      await expect(service.create(customer, 'invalid-destination', { ...payload(), delivery_location })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(await counts()).toEqual({ orders: 0, keys: 0 });
+  });
+
+  it('accepts optional destinations over HTTP and documents their schema', async () => {
+    const app = buildApp({ readiness: async () => true, logLevel: 'silent', orders: { service, authenticate: () => customer } });
+    try {
+      const created = await app.inject({
+        method: 'POST', url: '/api/orders',
+        headers: { 'Idempotency-Key': 'destination-http' },
+        payload: { ...payload(), delivery_location: { lat: 28.6, lng: 77.2 } },
+      });
+      expect(created.statusCode).toBe(201);
+      expect(created.json()).toEqual({ id: expect.any(String), status: 'PLACED', total: 12.5 });
+      const invalid = await app.inject({
+        method: 'POST', url: '/api/orders',
+        headers: { 'Idempotency-Key': 'invalid-http' },
+        payload: { ...payload(), delivery_location: { lat: '28.6', lng: 77.2 } },
+      });
+      expect(invalid.statusCode).toBe(400);
+      const docs = (await app.inject({ method: 'GET', url: '/docs' })).json();
+      const schema = docs.paths['/api/orders'].post.requestBody.content['application/json'].schema;
+      expect(schema.required).toEqual(['restaurant_id', 'total']);
+      expect(schema.properties.delivery_location).toMatchObject({
+        type: 'object', additionalProperties: false,
+        required: ['lat', 'lng'],
+        properties: {
+          lat: { type: 'number', minimum: -90, maximum: 90 },
+          lng: { type: 'number', minimum: -180, maximum: 180 },
+        },
+      });
+      expect(await counts()).toEqual({ orders: 1, keys: 1 });
+    } finally { await app.close(); }
+  });
+});

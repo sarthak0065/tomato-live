@@ -151,3 +151,64 @@ describe('grounded support (API7, M7, D8)',()=>{
     expect((await ask(app(revoke),f.rider.token,question(f))).statusCode).toBe(404);expect(turns).toBe(2);
   });
 });
+
+describe('Delivery-leg grounded support (M5, M7)', () => {
+  it('reports the correct pickup and delivery ETA with stale and terminal fallbacks', async () => {
+    const f = await fixture();
+    const created = await orders.create(
+      { id: f.customer.id, role: 'customer' },
+      randomUUID(),
+      { restaurant_id: f.restaurant.id, total: '10', delivery_location: { lat: 0, lng: 0.005 } },
+    );
+    f.id = created.body.id;
+    await ready(f);
+    await assign(f);
+
+    const model = new FakeProvider(f.id, 'eta');
+    const instance = app(model);
+
+    const pickup = await ask(instance, f.customer.token, question(f, 'What is the ETA?'));
+    expect(pickup.statusCode).toBe(200);
+    expect(pickup.json()).toMatchObject({
+      status: 'READY',
+      eta_seconds: 17,
+      answer: expect.stringContaining('Estimated time to restaurant pickup: 17 seconds.'),
+    });
+
+    await orders.changeStatus({ id: f.rider.id, role: 'rider' }, f.id, { status: 'PICKED_UP' });
+
+    const delivery = await ask(instance, f.customer.token, question(f, 'When will my order arrive?'));
+    expect(delivery.statusCode).toBe(200);
+    expect(delivery.json()).toMatchObject({
+      status: 'PICKED_UP',
+      eta_seconds: 65,
+      answer: expect.stringContaining('Estimated time to customer delivery: 65 seconds.'),
+    });
+    expect(delivery.json().answer).not.toContain('restaurant pickup');
+
+    const context = model.calls.at(-1)!.filter(m => m.role === 'tool').map(m => JSON.parse(m.content!));
+    expect(context[0]).toMatchObject({ order_id: f.id, status: 'PICKED_UP', eta_seconds: 65 });
+
+    await pool.query("UPDATE rider_positions SET last_seen=clock_timestamp()-interval '61 seconds' WHERE rider_id=$1", [f.rider.id]);
+
+    const stale = await ask(instance, f.customer.token, question(f));
+    expect(stale.statusCode).toBe(200);
+    expect(stale.json()).toMatchObject({
+      eta_seconds: null,
+      delay_reason: 'RIDER_OFFLINE',
+      answer: expect.stringContaining('ETA is unavailable'),
+    });
+
+    await updateRiderLocation(pool, { id: f.rider.id, role: 'rider' }, f.rider.id, { lat: 0, lng: 0.005 });
+    await orders.changeStatus({ id: f.rider.id, role: 'rider' }, f.id, { status: 'DELIVERED' });
+
+    const delivered = await ask(instance, f.customer.token, question(f));
+    expect(delivered.statusCode).toBe(200);
+    expect(delivered.json()).toMatchObject({
+      status: 'DELIVERED',
+      eta_seconds: 0,
+      delay_reason: 'NONE',
+      answer: expect.stringContaining('Order delivered; ETA 0 seconds.'),
+    });
+  });
+});

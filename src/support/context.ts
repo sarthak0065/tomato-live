@@ -19,7 +19,7 @@ export async function readOrderContext(pool:Pool,actor:Principal,id:string):Prom
   const result=await pool.query<ContextRow>(`SELECT orders.id,orders.status,orders.payment_state,orders.created_at,orders.updated_at,orders.tracking_sequence::text,
     assignments.rider_id,p.last_seen,p.last_seen>clock_timestamp()-interval '60 seconds' AS fresh,
     ST_Y(p.position::geometry) AS lat,ST_X(p.position::geometry) AS lng,
-    CASE WHEN p.last_seen>clock_timestamp()-interval '60 seconds' THEN ST_Distance(p.position,restaurant.pickup_position) END AS distance
+    CASE WHEN p.last_seen>clock_timestamp()-interval '60 seconds' THEN ST_Distance(p.position,CASE WHEN orders.status='PICKED_UP' THEN orders.delivery_position ELSE restaurant.pickup_position END) END AS distance
     FROM orders LEFT JOIN assignments ON assignments.order_id=orders.id AND assignments.active
     LEFT JOIN rider_positions p ON p.rider_id=assignments.rider_id JOIN actors restaurant ON restaurant.id=orders.restaurant_id
     WHERE orders.id=$1 AND ${orderReadScopeSql} AND EXISTS(SELECT 1 FROM actors viewer WHERE viewer.id=$3 AND viewer.role=$2)`,[id,actor.role,actor.id]);

@@ -28,7 +28,7 @@ function render(focus:Focus,facts:OrderContext,reason:DelayReason):string{
   const status=`Order status: ${facts.status}.`;
   const payment=`Payment status: ${facts.payment_status}.`;
   const rider=facts.rider_id?`Active rider: ${facts.rider_id}. ${facts.location?`Latest reported location: ${facts.location.lat}, ${facts.location.lng}${facts.location_fresh?'.':' (stale).'}`:'Rider location is unavailable.'}`:'No active rider assignment.';
-  const eta=facts.eta_seconds===null?'A reliable ETA is unavailable.':facts.status==='DELIVERED'?'Order delivered; ETA 0 seconds.':`Estimated time to restaurant pickup: ${facts.eta_seconds} seconds.`;
+  const eta=facts.eta_seconds===null?'A reliable ETA is unavailable.':facts.status==='DELIVERED'?'Order delivered; ETA 0 seconds.':`Estimated time to ${facts.status === 'PICKED_UP' ? 'customer delivery' : 'restaurant pickup'}: ${facts.eta_seconds} seconds.`;
   const delay=`Observed delay reason: ${reason}. ${delayDescriptions[reason]} A promised delivery time is unavailable, so lateness cannot be determined.`;
   switch(focus){
     case 'status':return [status,rider,eta].join(' ');

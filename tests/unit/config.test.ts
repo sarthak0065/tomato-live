@@ -39,3 +39,30 @@ describe('environment configuration', () => {
     }
   });
 });
+
+describe('dispatch worker concurrency', () => {
+  it('defaults to one worker', () => {
+    expect(readConfig(valid)).toMatchObject({
+      dispatchWorkerConcurrency: 1,
+    });
+  });
+
+  it.each(['1', '4', '8'])('accepts concurrency %s', (value) => {
+    expect(readConfig({
+      ...valid,
+      DISPATCH_WORKER_CONCURRENCY: value,
+    })).toMatchObject({
+      dispatchWorkerConcurrency: Number(value),
+    });
+  });
+
+  it.each(['0', '9', '-1', '1.5', 'abc', ''])(
+    'rejects invalid concurrency %s',
+    (value) => {
+      expect(() => readConfig({
+        ...valid,
+        DISPATCH_WORKER_CONCURRENCY: value,
+      })).toThrow(/DISPATCH_WORKER_CONCURRENCY/);
+    },
+  );
+});

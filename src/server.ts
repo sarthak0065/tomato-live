@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { ConfigError, readConfig } from './app/config.js';
 import { buildApp } from './app/app.js';
 import { createAbusePool, createPool, isDatabaseReady } from './db/pool.js';
@@ -26,7 +28,14 @@ async function main() {
   });
   const rateLimiter = new ApiRateLimiter(pool, abusePool, config.rateLimits);
   const authenticate = createAuthenticationResolver(pool, jwt, rateLimiter);
+  const frontendRoot = fileURLToPath(
+    new URL('./frontend/', import.meta.url),
+  );
+
   const app = buildApp({
+    ...(existsSync(new URL('./frontend/index.html', import.meta.url))
+      ? { frontendRoot }
+      : {}),
     readiness: () => isDatabaseReady(pool), logLevel: config.logLevel,
     orders: { service: new OrderService(pool), authenticate },
     evalActors: { service: new EvalActorService(pool, jwt), enabled: config.enableEvalActors },
@@ -42,7 +51,7 @@ async function main() {
   }), () => app.log.error({ code: 'DISPATCH_WORKER_ERROR' }, 'Dispatch worker operation failed'), {
     run: () => rateLimiter.cleanupExpired(),
     onError: () => app.log.error({ code: 'RATE_LIMIT_CLEANUP_ERROR' }, 'Rate-limit maintenance failed'),
-  });
+  }, config.dispatchWorkerConcurrency);
   let shuttingDown = false;
   const shutdown = async () => {
     if (shuttingDown) return;

@@ -26,7 +26,7 @@ export async function initialTracking(pool: Pool, orderId: string, actor: Princi
     const result = await client.query<SnapshotRow>(`SELECT orders.id,orders.status,orders.tracking_sequence::text AS sequence,
       (SELECT min(sequence)::text FROM tracking_events WHERE order_id=orders.id) AS earliest,
       assignments.rider_id,ST_Y(p.position::geometry) AS lat,ST_X(p.position::geometry) AS lng,
-      CASE WHEN p.last_seen>clock_timestamp()-interval '60 seconds' THEN ST_Distance(p.position,restaurant.pickup_position) END AS distance
+      CASE WHEN p.last_seen>clock_timestamp()-interval '60 seconds' THEN ST_Distance(p.position,CASE WHEN orders.status='PICKED_UP' THEN orders.delivery_position ELSE restaurant.pickup_position END) END AS distance
       FROM orders LEFT JOIN assignments ON assignments.order_id=orders.id AND assignments.active
       LEFT JOIN rider_positions p ON p.rider_id=assignments.rider_id JOIN actors restaurant ON restaurant.id=orders.restaurant_id
       WHERE orders.id=$1 AND ${orderReadScopeSql} ${persistedReader}`, [orderId,actor.role,actor.id]);
