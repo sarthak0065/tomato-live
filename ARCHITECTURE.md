@@ -4,16 +4,17 @@ The service uses one Fastify deployable with separate HTTP, queue worker and SSE
 
 ```mermaid
 flowchart LR
-  C[Customers / restaurants / riders] --> API[Fastify API + JWT + Zod]
+  C[Customers / restaurants / riders] --> UI[React dashboard]
+  UI --> API[Fastify API + JWT + Zod]
   E[Evaluator] --> API
   P[Mock payment provider] --> API
   API --> DB[(PostgreSQL + PostGIS)]
   DB --> Q[Durable dispatch jobs]
-  Q --> W[Dispatch worker]
+  Q --> W[Concurrent dispatch worker loops]
   W --> DB
   DB --> EV[Committed tracking events]
   EV --> SSE[SSE polling gateway]
-  SSE --> C
+  SSE --> UI
   API --> AI[Support service + live LLM]
   AI --> T[Authorized read-only tools]
   T --> DB
@@ -26,7 +27,7 @@ flowchart LR
 | `actors` | ID, role, authentication identity. |
 | `riders` | Actor ID (PK/FK), positive integer capacity. Dedicated lockable row per rider. Active load is the count of active assignments; no stored load counter. |
 | `rider_positions` | Rider ID (FK), PostGIS geography point, server last-seen time, optional client ordering metadata. One current row per rider with a spatial index. |
-| `orders` | ID, customer ID, restaurant ID, total, status, payment state, paid event ID, timestamps and tracking sequence. |
+| `orders` | ID, customer ID, restaurant ID, total, status, payment state, paid event ID, nullable delivery_position geography point, timestamps and tracking sequence. |
 | `order_idempotency` | Unique actor/key pair, request digest, order ID, response metadata. |
 | `payment_events` | Unique provider event ID, order ID, verified timestamp and exact amount. Persist successful payment together with the order's paid marker. |
 | `dispatch_jobs` | Job ID, unique logical key (dispatch order/attempt generation or expiry offer ID), kind (dispatch or offer expiry), order ID, optional offer ID, due time, lease token/expiry, attempts and state. |
@@ -74,7 +75,7 @@ For a new stream, obtain a consistent snapshot and its high-water sequence in a 
 
 Polling sees commits across processes. LISTEN/NOTIFY can later wake the same poller if measurement justifies it; persisted events remain the delivery source.
 
-Task 6 uses the documented 500 ms poll interval, 100-event pages, 15-second idle heartbeats and five-second write-drain timeout. Pre-close cancels and waits for streams. The provisional ETA is straight-line geography distance to the known restaurant pickup point at 25 km/h, rounded up, only for a READY order with an assigned rider and a position less than 60 seconds old. DELIVERED is zero; all other states and missing targets or stale locations return null. ETA is recorded with new committed events and recomputed for current snapshots. Historical events created before Task 6 remain immutable. No delivery destination is stored by the current order contract, so the delivery leg cannot be estimated from available data.
+Task 6 uses the documented 500 ms poll interval, 100-event pages, 15-second idle heartbeats and five-second write-drain timeout. Pre-close cancels and waits for streams. ETA is straight-line geography distance at an assumed 25 km/h, rounded up to seconds. READY orders target the restaurant pickup point; PICKED_UP orders target the stored delivery destination. Both require an assigned rider and a position less than 60 seconds old. DELIVERED is zero; other states, missing targets or stale locations return null. ETA is recorded with new committed events and recomputed for current snapshots. Historical events created before Task 6 remain immutable. Migration 005 adds nullable orders.delivery_position as a PostGIS geography point. The optional delivery_location request field participates in idempotency comparison when supplied. Legacy requests remain compatible.
 
 ## AI support and delay classification (D8)
 
@@ -86,7 +87,19 @@ Classify observable delay factors deterministically in the following precedence:
 
 Configure a real tool-capable LLM through LLM_BASE_URL, LLM_MODEL and secret LLM_API_KEY, with validated configuration and bounded timeout. Actual tool calls and provider responses are required for an AI success response. Provider timeout, errors or missing required tool calls return a clear 503/502 common error response; an optional explicitly labeled factual fallback must never be recorded as successful AI execution. No provider credentials or raw sensitive tool payloads in logs. Test with mocks and separately demonstrate actual configured live calls.
 
-Task 7 uses OpenAI-compatible Chat Completions function tools. Both tools must be invoked once for the exact authorized order; a coherent persisted snapshot is loaded on the first tool call and scope is checked independently at subsequent calls and before response. The model selects a strict JSON answer focus after receiving the tool results. The server renders status, payment, rider/location, ETA and delay explanations from the facts; it does not return arbitrary model prose. Tool calls accept only the bound order ID and provide no mutation or SQL capability. Maximum three model turns, two unique tools, 256 completion tokens per turn, 64 KiB upstream body, 1000-character question and 8 KiB HTTP request. Per-process concurrent requests default to four, without an unbounded queue, and the overall provider deadline defaults to ten seconds. Disconnect cancels work. Missing/invalid configuration, saturation, provider failures and timeout produce 503; malformed or unauthorized model tool requests, missing required calls and invalid focus output produce 502. The pickup-only ETA limitation remains unchanged.
+Task 7 uses OpenAI-compatible Chat Completions function tools. Both tools must be invoked once for the exact authorized order; a coherent persisted snapshot is loaded on the first tool call and scope is checked independently at subsequent calls and before response. The model selects a strict JSON answer focus after receiving the tool results. The server renders status, payment, rider/location, ETA and delay explanations from the facts; it does not return arbitrary model prose. Tool calls accept only the bound order ID and provide no mutation or SQL capability. Maximum three model turns, two unique tools, 1024 completion tokens per turn, 64 KiB upstream body, 1000-character question and 8 KiB HTTP request. Per-process concurrent requests default to four, without an unbounded queue, and the overall provider deadline defaults to ten seconds and is configured to thirty seconds in the current production environment. Disconnect cancels work. Missing/invalid configuration, saturation, provider failures and timeout produce 503; malformed or unauthorized model tool requests, missing required calls and invalid focus output produce 502. Support uses destination-aware ETA when a delivery destination is available.
+
+## Frontend architecture
+
+React and TypeScript provide Overview, Orders, Tracking and AI Support views. Demo actor tokens and workspace state remain in browser memory. API calls use scoped JWT authentication. Tracking uses authenticated Fetch-based SSE with event validation, cursor replay, deduplication and bounded reconnect delays. Leaflet displays rider and destination coordinates using OpenStreetMap tiles. Payment signing remains outside the browser.
+
+Vite builds into dist/frontend. Fastify serves the compiled dashboard and static assets from the same origin as the API. Development uses port 5173 with a proxy to port 3000.
+
+## Worker concurrency
+
+DISPATCH_WORKER_CONCURRENCY supports 1-8 asynchronous worker loops per process, defaulting to one. Workers share database-backed claims and transaction fences. Maintenance runs once per process. Shutdown waits for active worker operations.
+
+The live four-worker benchmark delivered 300/300 orders without observed duplicate assignments or capacity violations, but took 584.286 seconds. Production concurrency was restored to one. The 120-second live target and sustained 50000-order daily capacity remain unverified.
 
 ## Deployment and trade-offs
 

@@ -53,3 +53,12 @@ Final Task 9 remediation under D13: the fresh-session Codex re-review reproduced
 ## Remaining contract uncertainties
 
 See SPEC.md open questions. Organizer confirmation would settle exact HTTP replay code, cancellation transitions, order/status/location payloads, auth issuance, dispatch radius, evaluator workload bounds, tracking event schema, ETA model and AI tool names. D11 records the initial order contract and cancellation policy subject to compatibility evidence. Hosting and actual LLM model/provider configuration remain implementation decisions.
+
+
+## Release decisions - 24 December 2026
+
+D5/D11 update: Optional delivery_location is persisted through migration 005 and included in idempotency comparison. ETA targets pickup while READY and destination while PICKED_UP. Legacy orders remain compatible.
+
+D8 update: Completion limit increased to 1024 tokens; production timeout configured to 30 seconds.
+
+D1/D3 update: Unified React/Fastify deployment and configurable 1-8 worker loops. Production uses one worker after live comparison. B1 remains deferred because route compatibility is unspecified; B2 remains deferred.

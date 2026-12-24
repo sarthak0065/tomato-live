@@ -5,7 +5,7 @@ Source: the five owner-supplied competition screenshots, transcribed in [SPEC.md
 
 ## Latest release audit - 24 December 2026
 
-Application commit: `19d498d`. GitHub Actions CI #18 passed.
+Historical verified commit: `19d498d`. CI #18 passed. Latest published UI commit: `a3fa6ae`; verification pending.
 
 Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 
@@ -16,13 +16,13 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 | M2 | Completed order lifecycle through live simulator | Sampled live verification passed |
 | M3 | 100 moving riders and 10801 pings in completed 300-order run | Live functional verification passed |
 | M4 | 300/300 delivered; zero observed duplicate assignments or capacity violations | Correctness passed; 120-second target not demonstrated |
-| M5 | Sampled live SSE tracking verified | Partial; delivery-leg ETA unresolved |
+| M5 | Sampled live SSE tracking verified | Destination-aware ETA implemented; live workflow owner-confirmed |
 | M6 | Signed payments exercised by simulator; unsigned webhook rejected with HTTP 400 | Live smoke passed |
 | M7 | Both support questions verified using configured live LLM | Live smoke passed |
 | G1 | Real PostgreSQL concurrency regression tests passed | Local verification passed |
 | G2 | 200/200 delivered with 100 moving riders | Live functional verification passed |
 | B1, B2 | Deferred under D13 | Not implemented |
-| B3 | Rate limiting deployed; local quota and contention regressions passed | Official live bonus verification pending |
+| B3 | Rate limiting deployed; local quota and contention regressions passed | Live HTTP 429 observed; official bonus scoring pending |
 | SUB1, SUB2 | Owner code review and walkthrough | Pending |
 | SUB3 | Public repository; genuine commits on 22, 23 and 24 December | Two additional commit days required |
 | SUB4 | Public HTTPS and OpenAPI verified | Description and submission pending |
@@ -35,8 +35,9 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 | --- | --- | --- | --- | --- |
 | G2-shaped, 100 riders | 200/200 | 12.368 s | 19.204 s | 350.065 s |
 | M4-shaped, 100 riders | 300/300 | 13.982 s | 22.809 s | 543.884 s |
+| Latest four-worker run | 300/300 | 28.245 s | 77.302 s | 584.286 s |
 
-Both completed runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; the root cause remains unconfirmed.
+All three completed runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; the root cause remains unconfirmed.
 
 The live simulator measures READY-to-accept latency, including network and client scheduling overhead. These measurements do not establish isolated dispatch latency or sustained 50,000-order daily capacity.
 

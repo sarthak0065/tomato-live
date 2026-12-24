@@ -46,6 +46,12 @@ This log describes work actually performed. Update it when implementation begins
 | 24 Dec 2026 | ChatGPT (guidance) and owner (manual execution) | Executed live AI, G2 and M4-shaped simulator checks, investigated performance differences, verified database restart persistence and performed four security smoke checks. | 200/200 and 300/300 orders delivered in completed load runs, zero observed duplicate assignments or capacity violations. Live elapsed times exceeded 120 seconds. Earlier fetch failure root cause remains unknown. AI and sampled tracking verified. Order count remained 744 after database restart. Four security smoke checks passed. |
 | 24 Dec 2026 | ChatGPT (documentation assistance) and owner (manual execution) | Reviewed and prepared release documentation updates using actual local and deployed evidence. Preserved historical records and documented outstanding limitations. | Official evaluator scoring and complete owner code walkthrough remain pending. |
 
+## Additional release work - 24 December 2026
+
+ChatGPT provided implementation guidance, code review assistance, PowerShell commands and documentation updates. The owner manually implemented and verified the React dashboard, concurrent dispatch, destination-aware ETA, frontend tests, production deployment and UI refinements. Local full regression passed 232/232; separate backend unit and frontend tracking runs passed 86/86 and 18/18. Live performance remained below the required target. Official evaluator results and complete owner walkthrough remain pending.
+
+A local Qwen 3.5 9B experiment produced unacceptable changes. Those changes were reviewed, rejected and stashed without publication.
+
 ## Log template for later work
 
 For each material AI-assisted change, record date, agent/tool, files/feature, prompts or task summary, tests and review evidence, owner questions, and approval. Record AI-supported operations honestly in `README.md` before submission. Never claim the owner understands or verified code until they have done so.

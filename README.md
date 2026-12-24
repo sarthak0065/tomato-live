@@ -1,6 +1,6 @@
 # Tomato Live
 
-A backend engineering competition project for order dispatch and live tracking. The foundation uses Node.js 22, strict TypeScript, Fastify, Zod, PostgreSQL and PostGIS.
+A full-stack engineering competition project for food delivery dispatch, real-time tracking and grounded AI support with a responsive React dashboard. The foundation uses Node.js 22, strict TypeScript, Fastify, Zod, PostgreSQL and PostGIS.
 
 
 ## Current release status - 24 December 2026
@@ -10,9 +10,9 @@ A backend engineering competition project for order dispatch and live tracking. 
 - Readiness: https://tomato-live-production-4fdab5ba.up.railway.app/ready
 - Repository: https://github.com/sarthak0065/tomato-live
 - Deployment: Railway, Node.js 22, persistent PostgreSQL 15/PostGIS 3.5.
-- Verified application commit: `19d498d`.
+- Verified application commit: `19d498d (historical verified release)`.
 - GitHub Actions CI #18 passed.
-- Final local regression: 216/216 tests passed.
+- Local full regression: 232/232 passed; subsequent backend unit tests: 86/86; frontend tracking tests: 18/18.
 - Type checking, lint, build and Git diff checks passed.
 - Live AI support: OpenRouter with NVIDIA Nemotron, both support questions verified through the simulator.
 - Test credentials: generated through the documented evaluator actor endpoint. Secrets are supplied through environment configuration.
@@ -34,13 +34,23 @@ A backend engineering competition project for order dispatch and live tracking. 
 | Unsigned payment webhook | Rejected with HTTP 400 |
 | Unauthenticated AI support | Rejected with HTTP 401 |
 
+### Latest release verification
+
+- Local dispatch: 300/300 assignments in 120 seconds; p95 836.1 ms.
+- Local tracking: 100 concurrent streams; 1000/1000 ordered events; p95 551.0 ms.
+- Live four-worker benchmark: 300/300 delivered, 100 riders, 11429 pings and zero observed duplicate assignments or capacity violations.
+- Live elapsed time: 584.286 seconds; assignment p95: 28.245 seconds.
+- Production worker concurrency restored to 1. The live 120-second target remains unmet.
+- Dashboard visual checks: desktop 6/6 and mobile 8/8, owner-confirmed.
+- Latest published UI commit: a3fa6ae; CI and deployment verification pending.
+
 ### Known limitations
 
 - The local M4 integration benchmark assigned 300/300 orders in 120 seconds, but the live simulator did not demonstrate the 120-second performance target.
 - An earlier live 300-order attempt failed with a fetch error. The retry completed; the original failure's root cause remains unconfirmed.
 - Live READY-to-accept latency includes network and simulator scheduling overhead.
 - Sustained capacity of 50,000 orders per day has not been established.
-- Delivery-leg ETA remains unavailable without a stored destination.
+- Delivery-leg ETA is implemented for orders with a stored destination; legacy orders without one return unavailable ETA after pickup.
 - B3 rate limiting is implemented and deployed; official live bonus scoring remains unverified.
 - B1 route batching and B2 surge-aware assignment are deferred.
 - Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
@@ -65,6 +75,16 @@ Native Windows PostgreSQL 15.20 with PostGIS 3.5.3 is verified for local develop
 5. Run `npm run dev` (default address `http://127.0.0.1:3000`).
 
 For the optional containerized app, fill `CONTAINER_DATABASE_URL` with the same connection details using host `db` and run `docker compose --profile app up --build`. The app runs migrations before starting. Use `npm run build` and `npm start` for a local compiled runtime.
+
+## Frontend dashboard
+
+The responsive React, TypeScript, Tailwind CSS and Leaflet dashboard includes Overview, Orders, Tracking and AI Support.
+
+For development, run `npm run dev` and `npm run frontend:dev` in separate terminals. Open http://localhost:5173. API requests are proxied to port 3000.
+
+For production, run `npm run build`, apply migrations and run `npm start`. The dashboard and API share the same origin.
+
+Initialize a demo session to generate test actors. Payments require a signed webhook or the authorized simulator. Payment secrets are never embedded in the frontend.
 
 ## Configuration
 
@@ -141,9 +161,13 @@ A valid ping returns 200 `{"status":"ok"}`; stale/equal supplied ordering metada
 
 The current point is `geography(Point,4326)` in longitude/latitude order. The database clock timestamps accepted pings under the rider lock. The internal nearest-rider query uses `ST_DWithin`, exact distance in meters, a 60-second strict freshness cutoff, assignment-derived free capacity and stable rider-ID ordering. Task 5 rechecks advisory candidates under locks. Each accepted ping updates active orders' tracking sequences and appends location events in the same transaction, which Task 6 delivers via SSE.
 
+## Optional delivery destination
+
+POST /api/orders accepts an optional delivery_location object, for example {"lat":28.625,"lng":77.219}. Migration 005 persists this destination as a PostGIS geography point. The destination participates in idempotency comparison when supplied. Existing requests without a destination remain supported.
+
 ## Task 5 durable dispatch
 
-The server starts an asynchronous worker polling persisted due jobs with `SKIP LOCKED`, fenced 30-second claims and 1–30 second exponential retry. READY atomically enqueues work. Offers expire after 30 seconds of database time and schedule the next rider; exhausted rounds retry with a new persisted round. Multiple workers can run against the same database. On shutdown the worker finishes its in-flight operation; expired leases are reclaimable after restart.
+The server starts an asynchronous worker polling persisted due jobs with `SKIP LOCKED`, fenced 30-second claims and 1–30 second exponential retry. READY atomically enqueues work. Offers expire after 30 seconds of database time and schedule the next rider; exhausted rounds retry with a new persisted round. Multiple workers can run against the same database. DISPATCH_WORKER_CONCURRENCY supports 1-8 concurrent worker loops per process and defaults to 1. On shutdown the worker finishes its in-flight operation; expired leases are reclaimable after restart.
 
 Dispatch chooses nearby fresh riders with free capacity by spheroidal distance and rider ID; a candidate is rechecked after its rider and order locks and the job fence. The evaluator `near` coordinate seeds each restaurant's pickup geography with the existing HOOK1 request. For a restaurant created by the operator, set `actors.pickup_position` to a WGS84 geography point; an unlocated restaurant's READY orders keep retrying. The initial radius is 5000 m, configurable; the competition does not specify origin or radius. The migration adds nullable pickup position and dispatch-round fields without altering the published order/actor API.
 
@@ -155,7 +179,7 @@ Authenticated riders use `GET /api/riders/:id/offers` (exact response `{"offers"
 
 The provisional D5 event types are `snapshot`, `status`, `assignment` and `location`. Each event has a per-order decimal `id` and JSON data with `order_id`, `status`, `rider_id`, `location` (`{lat,lng}` or null), and `eta_seconds` (integer or null). Initial connections receive a consistent snapshot and watermark; reconnect with `Last-Event-ID` to replay committed events strictly after that ID. Invalid, future or older-than-retained IDs receive a fresh snapshot. Events are retained for the evaluation window and polled in pages of 100 every 500 ms. Clients deduplicate by ID after reconnect. A client can use an HTTP streaming client that sends Bearer headers; the native browser EventSource API lacks custom authorization headers.
 
-Responses disable proxy buffering and caching, and send `: heartbeat` comments every 15 seconds while idle. Slow consumers wait for writable drain for up to five seconds, after which their connection closes. Disconnection and shutdown cancel polling, and no PostgreSQL connection is retained between pages. Historic events retain the ETA recorded in their transaction; new snapshots calculate it from current data. ETA is a provisional straight-line PostGIS distance to the restaurant pickup point at 25 km/h, rounded up to seconds, for READY orders with assigned riders and a location fresh within 60 seconds. DELIVERED gives zero; cancelled, picked-up, unassigned, stale or missing-location/target cases give null. No customer destination is currently specified or stored, so a delivery-leg ETA cannot be calculated reliably.
+Responses disable proxy buffering and caching, and send `: heartbeat` comments every 15 seconds while idle. Slow consumers wait for writable drain for up to five seconds, after which their connection closes. Disconnection and shutdown cancel polling, and no PostgreSQL connection is retained between pages. Historic events retain the ETA recorded in their transaction; new snapshots calculate it from current data. ETA uses straight-line PostGIS distance at an assumed 25 km/h. READY orders target the restaurant; PICKED_UP orders target the stored delivery destination. DELIVERED gives zero. Cancelled, unassigned, stale or missing-location/target cases give null. This is not a traffic-aware estimate.
 
 ## Task 7 grounded AI support
 
@@ -217,7 +241,7 @@ Run the migration command `node dist/db/migrate-cli.js` against the target datab
 
 ## Feature status
 
-Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, Task 5 durable dispatch and rider assignment, Task 6 SSE tracking and pickup ETA, and Task 7 grounded AI support are implemented and independently reviewed. Post-pickup ETA remains unresolved because a delivery destination is absent from the evaluator contract and persisted order data. Live AI provider verification passed. Official evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
+Foundation, Task 2 order service/routes, M1 JWT authentication/authorization, HOOK1 evaluator actor seeding, Task 3 signed payment webhook, Task 4 rider location ingestion, Task 5 durable dispatch and rider assignment, Task 6 SSE tracking and pickup ETA, and Task 7 grounded AI support are implemented and independently reviewed. Post-pickup ETA supports optional delivery destinations while preserving compatibility with existing evaluator requests. Live AI provider verification passed. Official evaluator verification remains pending. See [progress](docs/PROGRESS.md), [architecture](ARCHITECTURE.md), [specification](docs/SPEC.md) and [AI usage log](docs/AI_USAGE.md).
 
 Task 8 (`1e7d24c`) passed [full CI and production-container smoke verification](https://github.com/sarthak0065/tomato-live/actions/runs/51323397510). Task 9 implements B3 rate limiting; final targeted Codex review (same-model) passed with 11 focused and 216 full regression tests on native Windows PostgreSQL/PostGIS, including all 200 baseline tests. Type checking, lint and build passed. Updated CI passed. Live verification results and limitations are recorded in the current release status. B1 route batching and B2 surge-aware assignment require clarified route/demand semantics and dispatch design approval. No individual bonus point allocation is specified.
 

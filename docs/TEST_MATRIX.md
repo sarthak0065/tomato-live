@@ -5,11 +5,11 @@ Exact paths and fields come from SPEC.md. Test names are suggested identifiers. 
 
 ## Latest verification - 24 December 2026
 
-Application commit: `19d498d`.
+Historical verified commit: `19d498d`. Latest published UI commit: `a3fa6ae`; latest deployment verification pending.
 
 | Requirement | Actual verification | Result |
 | --- | --- | --- |
-| Engineering | Final local regression | 216/216 passed |
+| Engineering | Full local regression | 232/232 passed before final frontend test additions |
 | Engineering | Type checking, lint, build and diff check | Passed |
 | Engineering | GitHub Actions CI #18 | Passed |
 | M1 | Missing and invalid JWT over public HTTPS | Both HTTP 401 |
@@ -17,7 +17,7 @@ Application commit: `19d498d`.
 | M3 | 100 moving riders, 10801 pings | Passed in completed 300-order run |
 | M4, G1 | Local 300-order integration benchmark | 300/300 assigned in 120 seconds |
 | M4 | Live 300-order simulator retry | 300/300 delivered in 543.884 seconds; 120-second target not demonstrated |
-| M5 | Sampled live SSE tracking | Passed; delivery-leg ETA unresolved |
+| M5 | Sampled live SSE tracking | Passed; destination-aware ETA implemented and locally tested |
 | M6 | Unsigned live payment webhook | HTTP 400, rejected |
 | M7 | Actual provider execution for both support questions | Passed |
 | M7 | Unauthenticated support request | HTTP 401, rejected |
@@ -27,6 +27,15 @@ Application commit: `19d498d`.
 | B1, B2 | Route batching and surge-aware assignment | Deferred |
 | SUB3 | Genuine commit dates | 3 of 5 required days |
 | SUB4, SUB5 | Public HTTPS, readiness and OpenAPI | Passed |
+| Engineering | Backend unit regression | 86/86 passed |
+| Engineering | Frontend tracking regression | 18/18 passed |
+| M3 | Latest local location workload | 2400 pings; p95 106.9 ms |
+| M4 | Latest live four-worker simulator | 300/300 delivered; 584.286 s; p95 28.245 s; zero observed invariant violations |
+| M5 | Latest local SSE workload | 100 streams; 1000/1000 ordered events; p95 551.0 ms |
+| M5 | Live destination-aware workflow | Owner-confirmed; exact ETA measurements not recorded |
+| B3 | Controlled live failed-authentication requests | HTTP 429 with Retry-After 60 observed |
+| Engineering | Dashboard visual checks | Desktop 6/6; mobile 8/8; owner-confirmed |
+| Engineering | Browser reconnect with subsequent event | Deferred |
 | SUB1, SUB2, SUB6 | Owner walkthrough and final submission audit | Pending |
 
 Completed live load runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; its root cause remains unconfirmed.

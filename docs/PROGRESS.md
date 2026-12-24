@@ -4,7 +4,7 @@ Updated 24 Dec 2026.
 
 ## Current task
 
-Release preparation and submission verification. Application commit `19d498d` is published and deployed on Railway. CI #18 passed. Final local regression passed 216/216 tests. Live AI, sampled tracking, database restart persistence and security smoke checks passed. Live simulator correctness passed, but the 120-second performance target remains unverified.
+Release preparation and submission verification. Application commit 972d1e5 is deployed on Railway. UI refinement a3fa6ae is published; deployment verification pending. Full local regression passed 232/232 tests, followed by separate 86/86 backend unit and 18/18 frontend tracking runs. Live AI, sampled tracking, database restart persistence and security smoke checks passed. Live simulator correctness passed, but the 120-second performance target remains unverified.
 
 ## Completed
 
@@ -85,6 +85,14 @@ Release preparation and submission verification. Application commit `19d498d` is
 - Four live authentication and payment security smoke checks passed.
 - Repository cleanliness verified. Genuine commit dates currently span 22, 23 and 24 December.
 
+## Latest implementation evidence
+
+- Responsive React dashboard, unified production build and destination-aware ETA implemented.
+- Migration 005 deployed; existing evaluator requests remain compatible.
+- Configurable worker concurrency implemented; production restored to one worker.
+- Latest live benchmark delivered 300/300 orders in 584.286 seconds with zero observed assignment or capacity violations.
+- Desktop and mobile visual checks owner-confirmed. Browser reconnect event verification deferred.
+
 ## Open issues
 
 - Unspecified evaluator contracts and provisional implementation choices remain documented in SPEC.md and DECISIONS.md (D2-D13). Official compatibility remains unverified.
@@ -92,7 +100,7 @@ Release preparation and submission verification. Application commit `19d498d` is
 - Live 120-second performance target not demonstrated.
 - Earlier live simulator fetch failure root cause remains unconfirmed.
 - Sustained 50,000-order daily capacity remains unverified.
-- Delivery-leg ETA requires a stored delivery destination.
+- Legacy orders without a delivery destination cannot provide delivery-leg ETA.
 - Official evaluator results and live bonus scoring remain pending.
 - B1 and B2 remain deferred under D13.
 - Local Docker execution remains unavailable; remote CI passed.
