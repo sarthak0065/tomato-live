@@ -4,7 +4,7 @@ Updated 24 Dec 2026.
 
 ## Current task
 
-Release preparation and submission verification. Application commit 972d1e5 is deployed on Railway. UI refinement a3fa6ae is published; deployment verification pending. Full local regression passed 232/232 tests, followed by separate 86/86 backend unit and 18/18 frontend tracking runs. Live AI, sampled tracking, database restart persistence and security smoke checks passed. Live simulator correctness passed, but the 120-second performance target remains unverified.
+Remaining competition requirements under owner authorization. D14 route pairing, surge and revised HTTP simulator implemented; fresh complete local regression 258/258 passed, including the 300-order/120-second dispatch integration case. Type checking, lint and build passed. Publication and live verification of this delta remain pending.
 
 ## Completed
 
@@ -102,13 +102,13 @@ Release preparation and submission verification. Application commit 972d1e5 is d
 - Sustained 50,000-order daily capacity remains unverified.
 - Legacy orders without a delivery destination cannot provide delivery-leg ETA.
 - Official evaluator results and live bonus scoring remain pending.
-- B1 and B2 remain deferred under D13.
+- B1 and B2 pass targeted local real PostgreSQL tests under D14; live evidence pending.
 - Local Docker execution remains unavailable; remote CI passed.
 - Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
 - Two additional genuine commit days and owner code walkthrough remain outstanding.
 
 ## Next action
 
-Finalize release documentation, review repository diffs, repeat secret scanning, prepare the submission description and complete the owner walkthrough. Satisfy the five-day commit requirement before submission.
+Publish the verified D14 backend changes, verify the existing Railway deployment and run the live dispatch workload and bonus checks. Complete submission verification and owner walkthrough separately.
 
 Do not begin Task 10 without owner authorization.

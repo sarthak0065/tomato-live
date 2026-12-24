@@ -21,7 +21,7 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 | M7 | Both support questions verified using configured live LLM | Live smoke passed |
 | G1 | Real PostgreSQL concurrency regression tests passed | Local verification passed |
 | G2 | 200/200 delivered with 100 moving riders | Live functional verification passed |
-| B1, B2 | Deferred under D13 | Not implemented |
+| B1, B2 | D14 geographic route pairing and demand/availability-aware assignment | Implemented; final local and live checks recorded below |
 | B3 | Rate limiting deployed; local quota and contention regressions passed | Live HTTP 429 observed; official bonus scoring pending |
 | SUB1, SUB2 | Owner code review and walkthrough | Pending |
 | SUB3 | Public repository; genuine commits on 22, 23 and 24 December | Two additional commit days required |
@@ -39,7 +39,7 @@ Live URL: https://tomato-live-production-4fdab5ba.up.railway.app
 
 All three completed runs observed zero duplicate assignments or capacity violations. An earlier 300-order attempt failed with a fetch error; the root cause remains unconfirmed.
 
-The live simulator measures READY-to-accept latency, including network and client scheduling overhead. These measurements do not establish isolated dispatch latency or sustained 50,000-order daily capacity.
+The historical live simulator serialized creation, retries, payment and READY transitions; its total elapsed time includes API round trips, polling and delivery. The revised simulator schedules up to eight submissions concurrently and decouples rider processing from polling, reporting READY submission duration, last acceptance, assignments within 120 seconds, READY-to-accept p95/max and delivery duration separately. These client measurements include network overhead and do not establish isolated worker latency or sustained 50,000-order daily capacity.
 
 The local 300-order integration benchmark passed within 120 seconds. This must not be presented as deployed performance evidence.
 

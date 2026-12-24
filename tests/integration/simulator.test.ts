@@ -66,6 +66,10 @@ it('runs the simulator over HTTP with the durable worker and reopens the persist
     expect(result).toMatchObject({ ordersCreated: 6, delivered: 6, riders: 4, assignments: 6,
       duplicateAssignments: 0, capacityViolations: 0, trackingVerified: true, ai: 'skipped' });
     expect(result.pings).toBeGreaterThan(4);
+    expect(result.assignmentsWithin120s).toBe(6);
+    expect(result.submissionMs).toBeGreaterThan(0);
+    expect(result.assignmentWindowMs).toBeGreaterThan(0);
+    expect(result.deliveryWindowMs).toBeGreaterThanOrEqual(result.assignmentWindowMs);
     expect(server.errors).toEqual([]);
     const actors = await fetch(`${server.url}/api/eval/actors`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

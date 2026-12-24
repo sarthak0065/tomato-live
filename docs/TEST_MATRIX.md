@@ -46,6 +46,16 @@ Official evaluator scoring, sustained daily capacity and hosting continuity are 
 
 The historical test records below remain unchanged. This section supersedes their outdated pending statuses.
 
+## D14 additional dispatch and simulator verification
+
+| IDs | Test evidence |
+| --- | --- |
+| B1, M4, G1 | Real PostgreSQL same-restaurant/two nearby destinations, preferential offer on an already assigned rider, concurrent active assignments within capacity, and subsequent incompatible order assigned elsewhere. |
+| B2, M4, G1 | Actual three READY orders and two fresh one-slot riders; the second offer goes to spare nearby capacity under surge. |
+| M4, G2 | HTTP simulator uses bounded concurrent paced orders, independent rider polling and separate submission, assignment and delivery windows. Existing 300-order integration race workload remains. |
+
+Both B1/B2 tests reproduced the missing behavior before implementation and passed afterward. Focused dispatch/simulator verification passed 3/3; complete suite 258/258, typecheck, lint and build passed. Live D14 verification remains separate.
+
 ## Task 1 foundation verification
 
 | Requirement / decision | Actual verification | Result |

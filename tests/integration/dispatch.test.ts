@@ -43,9 +43,9 @@ async function seed(riders = 2, capacity = 1) {
   return { riders: data.riders, restaurant: data.restaurants[0]!, customer: data.customers[0]! };
 }
 
-async function ready(actors: Awaited<ReturnType<typeof seed>>) {
+async function ready(actors: Awaited<ReturnType<typeof seed>>, delivery?: {lat:number;lng:number}) {
   const service = new OrderService(pool);
-  const id = (await service.create({ id: actors.customer.id, role: 'customer' }, randomUUID(), { restaurant_id: actors.restaurant.id, total: '10' })).body.id;
+  const id = (await service.create({ id: actors.customer.id, role: 'customer' }, randomUUID(), { restaurant_id: actors.restaurant.id, total: '10', ...(delivery ? { delivery_location: delivery } : {}) })).body.id;
   const eventId = randomUUID();
   await pool.query('INSERT INTO payment_events(provider_event_id,order_id,verified_at,amount) VALUES ($1,$2,clock_timestamp(),10)', [eventId, id]);
   await pool.query("UPDATE orders SET payment_state='PAID',paid_event_id=$2 WHERE id=$1", [id, eventId]);
@@ -102,6 +102,33 @@ async function blockedBy(pid: number, count: number) {
 }
 
 describe('durable dispatch and acceptance', () => {
+  it('batches two compatible pickup and nearby delivery orders on one rider', async () => {
+    const actors = await seed(2,2); const service = dispatcher();
+    const first = await ready(actors,{lat:near.lat+0.01,lng:near.lng});
+    await service.runOnce(); const offer = (await pending(first))!;
+    await service.accept(principal(offer.rider_id),offer.rider_id,offer.id);
+    const other = actors.riders.find(r=>r.id!==offer.rider_id)!;
+    await updateRiderLocation(pool,principal(offer.rider_id),offer.rider_id,{lat:near.lat+0.0005,lng:near.lng});
+    await updateRiderLocation(pool,principal(other.id),other.id,near);
+    const second = await ready(actors,{lat:near.lat+0.011,lng:near.lng});
+    await service.runOnce(); const paired = (await pending(second))!;
+    expect(paired.rider_id).toBe(offer.rider_id);
+    await service.accept(principal(paired.rider_id),paired.rider_id,paired.id);
+    expect((await pool.query('SELECT order_id FROM assignments WHERE rider_id=$1 AND active',[offer.rider_id])).rows.map(r=>r.order_id).sort()).toEqual([first,second].sort());
+    const incompatible = await ready(actors,{lat:near.lat+0.04,lng:near.lng});
+    await service.runOnce(); expect((await pending(incompatible))?.rider_id).toBe(other.id); await checkSafe();
+  });
+
+  it('spreads offers toward spare nearby capacity when local queued demand exceeds free slots', async () => {
+    const actors = await seed(2,1); const service = dispatcher();
+    const [closest,other] = actors.riders;
+    await updateRiderLocation(pool,principal(other!.id),other!.id,{lat:near.lat+0.0005,lng:near.lng});
+    const first=await ready(actors), second=await ready(actors); await ready(actors);
+    await service.runOnce(); await service.runOnce();
+    expect((await pending(first))?.rider_id).toBe(closest!.id);
+    expect((await pending(second))?.rider_id).toBe(other!.id);
+    await checkSafe();
+  });
   it('offers nearest eligible rider, accepts once, records assignment event and fences its jobs', async () => {
     const actors = await seed(4);
     const [nearRider, farther, silent, distant] = actors.riders;

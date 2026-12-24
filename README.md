@@ -52,7 +52,7 @@ A full-stack engineering competition project for food delivery dispatch, real-ti
 - Sustained capacity of 50,000 orders per day has not been established.
 - Delivery-leg ETA is implemented for orders with a stored destination; legacy orders without one return unavailable ETA after pickup.
 - B3 rate limiting is implemented and deployed; official live bonus scoring remains unverified.
-- B1 route batching and B2 surge-aware assignment are deferred.
+- Route pairing and surge-aware assignment are implemented under D14. Geographic pairing uses a shared restaurant and destinations within 300 m, with a 250 m nearest-rider preference envelope.
 - Hosting continuity through 31 January is owner-confirmed, not independently guaranteed.
 - Official evaluator results and the owner walkthrough remain pending.
 

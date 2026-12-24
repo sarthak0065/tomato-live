@@ -121,6 +121,7 @@ interface PendingOrder { id: string; customer: Actor; readyAt: number; tracking?
 export interface SimulatorResult {
   ordersCreated: number; delivered: number; riders: number; pings: number; assignments: number;
   duplicateAssignments: number; capacityViolations: number; assignmentP95Ms: number; assignmentMaxMs: number;
+  submissionMs: number; assignmentWindowMs: number; assignmentsWithin120s: number; deliveryWindowMs: number;
   trackingVerified: boolean; ai: 'verified' | 'skipped'; elapsedMs: number;
 }
 
@@ -133,9 +134,11 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
   const pending = new Map<string, PendingOrder>();
   const accepted = new Set<string>();
   const active = new Map<string, number>();
+  const busy = new Set<string>();
   const latencies: number[] = [];
   const streams = new Set<TrackingStream>();
   let created = 0, delivered = 0, pings = 0, tick = 0;
+  let lastAssignmentAt = 0, assignmentsWithin120s = 0;
   let trackingVerified = false, ai: SimulatorResult['ai'] = 'skipped';
   let backgroundError: unknown;
   const background: Promise<unknown>[] = [];
@@ -151,8 +154,8 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
     background.push(work().catch(error => { if (!controller.signal.aborted) { backgroundError = error; controller.abort(); } }));
   };
   const batch = async (riders: Rider[], work: (who: Rider, index: number) => Promise<void>) => {
-    for (let i = 0; i < riders.length; i += 16) {
-      await Promise.all(riders.slice(i, i + 16).map((who, index) => work(who, i + index)));
+    for (let i = 0; i < riders.length; i += 32) {
+      await Promise.all(riders.slice(i, i + 32).map((who, index) => work(who, i + index)));
     }
   };
   try {
@@ -170,6 +173,7 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
       actors.restaurants.length === 1 && actors.customers.length === 1, 'Evaluator actor counts or capacity mismatch');
     const restaurant = actors.restaurants[0]!, customer = actors.customers[0]!;
     await batch(actors.riders, (who, index) => ping(who, index, tick));
+    const submissionStart = performance.now();
     launch(async () => {
       const pingStart = performance.now();
       while (!signal.aborted) {
@@ -181,60 +185,70 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
     launch(async () => {
       while (!signal.aborted) {
         await batch(actors.riders, async (who, index) => {
+          if (busy.has(who.id)) return;
           const { offers } = await http.json(`/api/riders/${who.id}/offers`, offersSchema, 200, who);
-          for (const offer of offers) {
-            const order = pending.get(offer.order_id);
-            if (!order) continue;
-            try { await http.json(`/api/riders/${who.id}/offers/${offer.offer_id}/accept`, ok, 200, who, {}); }
-            catch (error) {
-              // A competing/expired offer can legitimately conflict; the durable worker retries it.
-              if (error instanceof Error && error.message.endsWith('returned 409, expected 200')) continue;
-              throw error;
-            }
-            check(!accepted.has(order.id), 'Duplicate assignment accepted');
-            accepted.add(order.id); latencies.push(performance.now() - order.readyAt);
-            const load = (active.get(who.id) ?? 0) + 1;
-            check(load <= who.capacity, 'Rider capacity exceeded'); active.set(who.id, load);
-            if (order.tracking) {
-              await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'READY');
-              const assignment = await order.tracking.until(order.id, frame => frame.event === 'assignment');
-              check(assignment.data.rider_id === who.id && assignment.data.status === 'READY', 'Assignment tracking mismatch');
-              order.tracking.close(); streams.delete(order.tracking);
-              await ping(who, index, tick + 1);
-              const stream = await http.stream(`/api/orders/${order.id}/track`, customer, assignment.id); streams.add(stream);
-              const location = await stream.until(order.id, frame => frame.event === 'location');
-              check(location.data.rider_id === who.id && location.data.location !== null && location.data.eta_seconds !== null, 'Missing rider movement or pickup ETA');
-              order.tracking = stream;
-              if (options.checkAi) {
-                const support = z.object({ order_id: z.string(), status: z.string(), answer: z.string().min(1), delay_reason: z.string(), eta_seconds: z.number().nullable() });
-                for (const question of ['where is my order?', 'why is it late?']) {
-                  const answer = await http.json('/api/support/ask', support, 200, customer, { order_id: order.id, question });
-                  check(answer.order_id === order.id && answer.status === 'READY', 'Ungrounded AI support response');
+          if (!offers.some(offer => pending.has(offer.order_id))) return;
+          busy.add(who.id);
+          launch(async () => {
+            try {
+              const assigned: PendingOrder[] = [];
+              for (const offer of offers) {
+                const order = pending.get(offer.order_id);
+                if (!order) continue;
+                try { await http.json(`/api/riders/${who.id}/offers/${offer.offer_id}/accept`, ok, 200, who, {}); }
+                catch (error) {
+                  // A competing/expired offer can legitimately conflict; the durable worker retries it.
+                  if (error instanceof Error && error.message.endsWith('returned 409, expected 200')) continue;
+                  throw error;
                 }
-                ai = 'verified';
+                check(!accepted.has(order.id), 'Duplicate assignment accepted');
+                accepted.add(order.id); lastAssignmentAt = performance.now(); latencies.push(lastAssignmentAt - order.readyAt);
+                if (lastAssignmentAt - submissionStart <= 120_000) assignmentsWithin120s++;
+                const load = (active.get(who.id) ?? 0) + 1;
+                check(load <= who.capacity, 'Rider capacity exceeded'); active.set(who.id, load);
+                assigned.push(order);
               }
-            }
-            await transition(order.id, who, 'PICKED_UP'); await transition(order.id, who, 'DELIVERED');
-            active.set(who.id, load - 1);
-            if (order.tracking) {
-              await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'PICKED_UP');
-              const terminal = await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'DELIVERED');
-              check(terminal.data.eta_seconds === 0, 'Terminal ETA mismatch');
-              order.tracking.close(); streams.delete(order.tracking); trackingVerified = true;
-            }
-            const final = await http.json(`/api/orders/${order.id}`, orderSchema, 200, order.customer);
-            check(final.status === 'DELIVERED', 'Delivery state did not persist');
-            delivered++;
-          }
+              for (const order of assigned) {
+                if (order.tracking) {
+                  await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'READY');
+                  const assignment = await order.tracking.until(order.id, frame => frame.event === 'assignment');
+                  check(assignment.data.rider_id === who.id && assignment.data.status === 'READY', 'Assignment tracking mismatch');
+                  order.tracking.close(); streams.delete(order.tracking);
+                  await ping(who, index, tick + 1);
+                  const stream = await http.stream(`/api/orders/${order.id}/track`, customer, assignment.id); streams.add(stream);
+                  const location = await stream.until(order.id, frame => frame.event === 'location');
+                  check(location.data.rider_id === who.id && location.data.location !== null && location.data.eta_seconds !== null, 'Missing rider movement or pickup ETA');
+                  order.tracking = stream;
+                  if (options.checkAi) {
+                    const support = z.object({ order_id: z.string(), status: z.string(), answer: z.string().min(1), delay_reason: z.string(), eta_seconds: z.number().nullable() });
+                    for (const question of ['where is my order?', 'why is it late?']) {
+                      const answer = await http.json('/api/support/ask', support, 200, customer, { order_id: order.id, question });
+                      check(answer.order_id === order.id && answer.status === 'READY', 'Ungrounded AI support response');
+                    }
+                    ai = 'verified';
+                  }
+                }
+                await transition(order.id, who, 'PICKED_UP'); await transition(order.id, who, 'DELIVERED');
+                active.set(who.id, (active.get(who.id) ?? 1) - 1);
+                if (order.tracking) {
+                  await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'PICKED_UP');
+                  const terminal = await order.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'DELIVERED');
+                  check(terminal.data.eta_seconds === 0, 'Terminal ETA mismatch');
+                  order.tracking.close(); streams.delete(order.tracking); trackingVerified = true;
+                }
+                const final = await http.json(`/api/orders/${order.id}`, orderSchema, 200, order.customer);
+                check(final.status === 'DELIVERED', 'Delivery state did not persist');
+                delivered++;
+              }
+            } finally { busy.delete(who.id); }
+          });
         });
         await sleep(250, undefined, { signal });
       }
     });
-    const submissionStart = performance.now();
-    for (let i = 0; i < options.orders; i++) {
-      const due = submissionStart + i * options.durationMs / options.orders;
-      await sleep(Math.max(0, due - performance.now()), undefined, { signal });
-      const body = { restaurant_id: restaurant.id, total: 100 + i % 50 };
+    const submit = async (i: number) => {
+      const body = { restaurant_id: restaurant.id, total: 100 + i % 50,
+        delivery_location: { lat: near.lat + 0.01 + (i % 3) * 0.003, lng: near.lng + (i % 5) * 0.0001 } };
       const key = { 'Idempotency-Key': `${runId}:${i}` };
       const order = await http.json('/api/orders', orderSchema, 201, customer, body, key);
       check(order.status === 'PLACED' && order.total === body.total && !pending.has(order.id), 'Invalid or duplicate creation');
@@ -264,13 +278,27 @@ export async function runSimulator(options: SimulatorOptions): Promise<Simulator
       if (item.tracking) await item.tracking.until(order.id, frame => frame.event === 'status' && frame.data.status === 'ACCEPTED');
       item.readyAt = performance.now(); pending.set(order.id, item);
       await transition(order.id, restaurant, 'READY'); created++;
+    };
+    const submissions = new Set<Promise<void>>();
+    for (let i = 0; i < options.orders; i++) {
+      const due = submissionStart + i * options.durationMs / options.orders;
+      await sleep(Math.max(0, due - performance.now()), undefined, { signal });
+      while (submissions.size >= 8) await Promise.race(submissions);
+      if (signal.aborted) throw signal.reason;
+      const work = submit(i).catch(error => { backgroundError = error; controller.abort(); }).finally(() => submissions.delete(work));
+      submissions.add(work); background.push(work);
     }
+    await Promise.all(submissions);
+    if (signal.aborted) throw signal.reason;
+    const submissionMs = performance.now() - submissionStart;
     while (delivered < options.orders) await sleep(100, undefined, { signal });
     check(created === options.orders && accepted.size === options.orders && trackingVerified, 'Incomplete simulation');
     const sorted = latencies.sort((a, b) => a - b);
     return { ordersCreated: created, delivered, riders: actors.riders.length, pings, assignments: accepted.size,
       duplicateAssignments: 0, capacityViolations: 0, assignmentP95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1]!,
-      assignmentMaxMs: sorted.at(-1)!, trackingVerified, ai, elapsedMs: performance.now() - start };
+      assignmentMaxMs: sorted.at(-1)!, submissionMs, assignmentWindowMs: lastAssignmentAt - submissionStart,
+      assignmentsWithin120s, deliveryWindowMs: performance.now() - submissionStart,
+      trackingVerified, ai, elapsedMs: performance.now() - start };
   } catch (error) {
     const cause = backgroundError ?? error;
     // Never print a response body, authorization header, signature, secret or model output.

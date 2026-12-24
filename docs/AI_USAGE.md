@@ -52,6 +52,8 @@ ChatGPT provided implementation guidance, code review assistance, PowerShell com
 
 A local Qwen 3.5 9B experiment produced unacceptable changes. Those changes were reviewed, rejected and stashed without publication.
 
+| 24 Dec 2026 | Codex (remaining competition requirements) | Owner authorized B1/B2, dispatch benchmark improvements, verification and Railway deployment. Used Serena, RTK, Context Mode and red/green tests. Implemented D14 bounded geographic pairing and demand/free-slot surge selection, targeted rider recheck, ready-demand index and concurrent paced HTTP simulator. | Both new bonus regressions failed before implementation and passed after. Focused 3/3 and complete 258/258 passed on native PostgreSQL/PostGIS, with type checking, lint and build passing. No frontend changes or infrastructure upgrades. Live verification pending. |
+
 ## Log template for later work
 
 For each material AI-assisted change, record date, agent/tool, files/feature, prompts or task summary, tests and review evidence, owner questions, and approval. Record AI-supported operations honestly in `README.md` before submission. Never claim the owner understands or verified code until they have done so.

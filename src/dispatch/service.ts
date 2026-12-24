@@ -4,7 +4,6 @@ import { parseInput } from '../app/validation.js';
 import { idSchema, type Principal } from '../auth/principal.js';
 import { appendTrackingEvent, type TrackingOrder } from '../orders/tracking-events.js';
 import type { Coordinates } from '../riders/contracts.js';
-import { findNearestAvailableRiders } from '../riders/service.js';
 
 interface Job { id: string; order_id: string; offer_id: string | null; kind: 'DISPATCH' | 'EXPIRE_OFFER'; lease_token: string; attempts: number; dispatch_round: number }
 interface Offer { id: string; order_id: string; rider_id: string; state: string; dispatch_round: number; expires_at: Date }
@@ -22,9 +21,50 @@ async function transaction<T>(pool: Pool, operation: (client: PoolClient) => Pro
 async function lockOrder(client: PoolClient, id: string) {
   return (await client.query<DispatchOrder>('SELECT id,status,payment_state,tracking_sequence FROM orders WHERE id=$1 FOR UPDATE', [id])).rows[0];
 }
-async function getOrigin(client: Pool | PoolClient, id: string) {
-  return (await client.query<Coordinates>(`SELECT ST_Y(a.pickup_position::geometry) AS lat,ST_X(a.pickup_position::geometry) AS lng
-    FROM orders o JOIN actors a ON a.id=o.restaurant_id WHERE o.id=$1 AND a.pickup_position IS NOT NULL`, [id])).rows[0];
+// Nearby route pairing and surge use current persisted commitments. Distance remains
+// decisive outside the 250 m preference envelope. Exclude riders tried this round.
+async function dispatchCandidates(pool: Pool, job: Job, radius: number) {
+  return (await pool.query<{ rider_id: string }>(`WITH target AS (
+    SELECT o.restaurant_id,o.delivery_position,a.pickup_position AS origin,clock_timestamp() AS checked_at
+    FROM orders o JOIN actors a ON a.id=o.restaurant_id WHERE o.id=$1 AND a.pickup_position IS NOT NULL
+  ), candidates AS (
+    SELECT r.actor_id AS rider_id,r.capacity,ST_Distance(p.position,t.origin) AS distance_m,
+      w.active_count,w.pending_count,w.compatible_count
+    FROM target t JOIN rider_positions p ON ST_DWithin(p.position,t.origin,$2)
+    JOIN riders r ON r.actor_id=p.rider_id
+    CROSS JOIN LATERAL (
+      SELECT count(*) FILTER (WHERE c.active) AS active_count,count(*) FILTER (WHERE NOT c.active) AS pending_count,
+        count(*) FILTER (WHERE o.status='READY' AND o.restaurant_id=t.restaurant_id
+          AND ST_DWithin(o.delivery_position,t.delivery_position,300)) AS compatible_count
+      FROM (
+        SELECT order_id,true AS active FROM assignments WHERE rider_id=r.actor_id AND active
+        UNION ALL SELECT order_id,false FROM offers WHERE rider_id=r.actor_id AND state='PENDING' AND expires_at>t.checked_at
+      ) c JOIN orders o ON o.id=c.order_id
+    ) w
+    WHERE p.last_seen>t.checked_at-interval '60 seconds' AND w.active_count<r.capacity
+  ), pressure AS (
+    SELECT (SELECT count(*) FROM orders o JOIN actors a ON a.id=o.restaurant_id CROSS JOIN target t
+      WHERE o.status='READY' AND o.payment_state='PAID' AND ST_DWithin(a.pickup_position,t.origin,$2)
+        AND NOT EXISTS(SELECT 1 FROM assignments s WHERE s.order_id=o.id AND s.active)
+        AND NOT EXISTS(SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.state='PENDING' AND f.expires_at>t.checked_at))
+      > COALESCE((SELECT sum(GREATEST(0,capacity-active_count-pending_count)) FROM candidates),0) AS surge
+  ), untried AS (
+    SELECT c.*,min(distance_m) OVER () AS nearest FROM candidates c
+    WHERE NOT EXISTS(SELECT 1 FROM offers f WHERE f.order_id=$1 AND f.dispatch_round=$3 AND f.rider_id=c.rider_id)
+  ) SELECT rider_id FROM untried CROSS JOIN pressure ORDER BY
+    CASE WHEN distance_m<=nearest+250 AND capacity>active_count+pending_count
+      AND active_count+pending_count=1 AND compatible_count=1 THEN 0 ELSE 1 END,
+    CASE WHEN surge AND distance_m<=nearest+250 AND capacity>active_count+pending_count THEN 0 ELSE 1 END,
+    distance_m,rider_id`, [job.order_id,radius,job.dispatch_round])).rows;
+}
+
+async function riderStillEligible(client: PoolClient, orderId: string, riderId: string, radius: number) {
+  const result = await client.query(`SELECT 1 FROM orders o JOIN actors a ON a.id=o.restaurant_id
+    JOIN riders r ON r.actor_id=$2 JOIN rider_positions p ON p.rider_id=r.actor_id
+    WHERE o.id=$1 AND p.last_seen>clock_timestamp()-interval '60 seconds'
+      AND ST_DWithin(p.position,a.pickup_position,$3)
+      AND (SELECT count(*) FROM assignments s WHERE s.rider_id=r.actor_id AND s.active)<r.capacity`, [orderId,riderId,radius]);
+  return result.rowCount === 1;
 }
 async function eligibleOrder(client: PoolClient, order: DispatchOrder | undefined) {
   if (order?.status !== 'READY' || order.payment_state !== 'PAID') return false;
@@ -83,11 +123,8 @@ export class DispatchService {
   }
 
   private async dispatch(job: Job) {
-    const origin = await getOrigin(this.pool, job.order_id);
-    const candidates = origin ? await findNearestAvailableRiders(this.pool, origin, this.radiusMeters) : [];
-    const tried = new Set((await this.pool.query<{ rider_id: string }>('SELECT rider_id FROM offers WHERE order_id=$1 AND dispatch_round=$2', [job.order_id, job.dispatch_round])).rows.map((row) => row.rider_id));
+    const candidates = await dispatchCandidates(this.pool, job, this.radiusMeters);
     for (const candidate of candidates) {
-      if (tried.has(candidate.rider_id)) continue;
       const done = await transaction(this.pool, async (client) => {
         const rider = await client.query('SELECT actor_id FROM riders WHERE actor_id=$1 FOR UPDATE', [candidate.rider_id]);
         if (!rider.rowCount) return false;
@@ -95,8 +132,7 @@ export class DispatchService {
         const available = await eligibleOrder(client, order);
         if (!await lockFence(client, job)) return true;
         if (!available) { await complete(client, job); return true; }
-        const currentOrigin = await getOrigin(client, job.order_id);
-        const eligible = currentOrigin && (await findNearestAvailableRiders(client, currentOrigin, this.radiusMeters)).some((item) => item.rider_id === candidate.rider_id);
+        const eligible = await riderStillEligible(client, job.order_id, candidate.rider_id, this.radiusMeters);
         if (!eligible) return false;
         const offer = (await client.query<Offer>(`WITH ts AS (SELECT clock_timestamp() AS now)
           INSERT INTO offers(order_id,rider_id,created_at,expires_at,dispatch_round)
